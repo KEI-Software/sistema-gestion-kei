@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { integer, sqliteTable, text, index } from "drizzle-orm/sqlite-core";
+import { integer, sqliteTable, text, index, primaryKey, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 const timestamps = {
   createdAt: integer("created_at", { mode: "timestamp" })
@@ -89,6 +89,37 @@ export const payments = sqliteTable(
     ...timestamps,
   },
   (t) => [index("payments_project_idx").on(t.projectId)],
+);
+
+/** Quiénes participan en cada proyecto. */
+export const projectMembers = sqliteTable(
+  "project_members",
+  {
+    projectId: integer("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.userId] })],
+);
+
+/** Parte de cada pago que le corresponde a cada participante. */
+export const paymentShares = sqliteTable(
+  "payment_shares",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    paymentId: integer("payment_id")
+      .notNull()
+      .references(() => payments.id, { onDelete: "cascade" }),
+    // Sin cascade: no se puede borrar un usuario que ya tiene cobros registrados.
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id),
+    amountCents: integer("amount_cents").notNull(),
+  },
+  (t) => [uniqueIndex("payment_shares_payment_user_idx").on(t.paymentId, t.userId), index("payment_shares_user_idx").on(t.userId)],
 );
 
 export type User = typeof users.$inferSelect;

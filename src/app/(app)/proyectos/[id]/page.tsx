@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { getProject, listPayments } from "@/lib/queries";
+import { getParticipantTotals, getProject, getSharesByPayment, listPayments, listProjectMembers, listUsers } from "@/lib/queries";
 import { addPayment, deleteProject } from "@/lib/actions";
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from "@/db/schema";
 import { formatDate, formatMoney, paymentMethodLabel, paymentStatusLabel, projectStatusLabel, projectStatusTone, todayISO } from "@/lib/format";
 import { ActionForm } from "@/components/action-form";
 import { ConfirmAction } from "@/components/confirm-action";
 import { PaymentsTable } from "@/components/payments-table";
+import { PaymentSplitFields } from "@/components/payment-split-fields";
+import { ParticipantTotalsList } from "@/components/participant-totals";
 import { ProgressBar } from "@/components/money";
 import { Badge, Card, CardHeader, EmptyState, Field, Input, LinkButton, PageHeader, Select } from "@/components/ui";
 
@@ -20,7 +22,13 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
   const row = Number.isInteger(id) ? await getProject(id) : undefined;
   if (!row) notFound();
   const { project: p, clientName, ownerName, paidCents, pendingCents } = row;
-  const paymentRows = await listPayments({ projectId: id });
+  const [paymentRows, members, people, totals] = await Promise.all([
+    listPayments({ projectId: id }),
+    listProjectMembers(id),
+    listUsers(),
+    getParticipantTotals({ projectId: id }),
+  ]);
+  const shares = await getSharesByPayment(paymentRows.map((r) => r.id));
   const balance = Math.max(p.budgetCents - paidCents, 0);
 
   const summary = [
@@ -40,6 +48,7 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
             <Badge tone={projectStatusTone[p.status]}>{projectStatusLabel[p.status]}</Badge>
             <Link href={`/clientes/${p.clientId}`} className="hover:underline">{clientName}</Link>
             {ownerName && <span>· Responsable: {ownerName}</span>}
+            {members.length > 0 && <span>· Participan: {members.map((m) => m.name).join(", ")}</span>}
           </span>
         }
         actions={
@@ -61,11 +70,19 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
         ))}
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <div className="flex flex-col gap-6 lg:col-span-2">
+      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
           <Card>
             <CardHeader title="Pagos" action={<ProgressBar value={paidCents} max={p.budgetCents} />} />
-            {paymentRows.length === 0 ? <EmptyState title="Todavía no hay pagos registrados" /> : <PaymentsTable rows={paymentRows} showProject={false} />}
+            {paymentRows.length === 0 ? (
+              <EmptyState title="Todavía no hay pagos registrados" />
+            ) : (
+              <PaymentsTable rows={paymentRows} shares={shares} showProject={false} />
+            )}
+          </Card>
+          <Card>
+            <CardHeader title="Reparto por participante" />
+            <ParticipantTotalsList rows={totals} />
           </Card>
           <Card className="p-5">
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
@@ -85,13 +102,12 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
           </Card>
         </div>
 
-        <Card className="h-fit">
+        <Card className="h-fit min-w-0 xl:sticky xl:top-8">
           <CardHeader title={`Registrar pago (${p.currency})`} />
           <div className="p-5">
             <ActionForm action={addPayment.bind(null, id)} submitLabel="Registrar pago" resetOnSuccess>
-              <Field label="Monto *" hint={balance > 0 ? `Saldo: ${formatMoney(balance, p.currency)}` : undefined}>
-                <Input name="amount" inputMode="decimal" required placeholder="0" />
-              </Field>
+              {balance > 0 && <p className="-mb-2 text-xs text-ink0">Saldo del proyecto: {formatMoney(balance, p.currency)}</p>}
+              <PaymentSplitFields people={people} defaultIds={members.map((m) => m.id)} currency={p.currency} />
               <Field label="Fecha *">
                 <Input name="date" type="date" required defaultValue={todayISO()} />
               </Field>
@@ -104,7 +120,7 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
                 </Field>
               </div>
               <Field label="Concepto">
-                <Input name="concept" placeholder="Ej: Anticipo 50%" />
+                <Input name="concept" placeholder="Ej: Cuota 1 de 3" />
               </Field>
             </ActionForm>
           </div>

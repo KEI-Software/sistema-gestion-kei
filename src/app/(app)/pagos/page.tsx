@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth";
-import { listPayments } from "@/lib/queries";
+import { getParticipantTotals, getSharesByPayment, listPayments } from "@/lib/queries";
 import { CURRENCIES, PAYMENT_STATUSES, type Currency, type PaymentStatus } from "@/db/schema";
 import { formatMoney, paymentStatusLabel } from "@/lib/format";
 import { PaymentsTable } from "@/components/payments-table";
-import { Card, EmptyState, FilterTabs, PageHeader } from "@/components/ui";
+import { ParticipantTotalsList } from "@/components/participant-totals";
+import { Card, CardHeader, EmptyState, FilterTabs, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Pagos" };
 
@@ -13,7 +14,8 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/pagos">
   const sp = await searchParams;
   const status = PAYMENT_STATUSES.includes(sp.estado as PaymentStatus) ? (sp.estado as PaymentStatus) : undefined;
   const currency = CURRENCIES.includes(sp.moneda as Currency) ? (sp.moneda as Currency) : undefined;
-  const rows = await listPayments({ status, currency });
+  const [rows, participantTotals] = await Promise.all([listPayments({ status, currency }), getParticipantTotals({ status, currency })]);
+  const shares = await getSharesByPayment(rows.map((r) => r.id));
 
   const totals = new Map<string, number>();
   for (const r of rows) totals.set(`${r.status}|${r.currency}`, (totals.get(`${r.status}|${r.currency}`) ?? 0) + r.amountCents);
@@ -61,8 +63,12 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/pagos">
             <p className="text-xs text-muted">Los pagos se registran desde la página de cada proyecto.</p>
           </EmptyState>
         ) : (
-          <PaymentsTable rows={rows} />
+          <PaymentsTable rows={rows} shares={shares} />
         )}
+      </Card>
+      <Card className="mt-6">
+        <CardHeader title="Cuánto le tocó a cada participante" />
+        <ParticipantTotalsList rows={participantTotals} />
       </Card>
     </>
   );
