@@ -38,7 +38,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/pagos">
               const [st, cur] = k.split("|");
               return (
                 <span key={k}>
-                  {paymentStatusLabel[st as PaymentStatus]}: <span className={st === "cobrado" ? "text-emerald-300" : "text-amber-300"}>{formatMoney(v, cur)}</span>
+                  {paymentStatusLabel[st as PaymentStatus]}: <span className={st === "cobrado" ? "text-success" : "text-warning"}>{formatMoney(v, cur)}</span>
                 </span>
               );
             })}
@@ -58,7 +58,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/pagos">
       <Card>
         {rows.length === 0 ? (
           <EmptyState title="No hay pagos para mostrar">
-            <p className="text-xs text-zinc-500">Los pagos se registran desde la página de cada proyecto.</p>
+            <p className="text-xs text-muted">Los pagos se registran desde la página de cada proyecto.</p>
           </EmptyState>
         ) : (
           <PaymentsTable rows={rows} />

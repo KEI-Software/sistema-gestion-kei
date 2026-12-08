@@ -20,16 +20,16 @@ export default async function ClientsPage() {
         ) : (
           <Table head={["Cliente", "Contacto", "Email", "Teléfono", "Proyectos"]}>
             {rows.map((c) => (
-              <tr key={c.id} className="hover:bg-zinc-900/60">
+              <tr key={c.id} className="hover:bg-surface">
                 <Td>
-                  <Link href={`/clientes/${c.id}`} className="font-medium text-zinc-100 hover:underline">{c.name}</Link>
+                  <Link href={`/clientes/${c.id}`} className="font-medium text-ink hover:underline">{c.name}</Link>
                 </Td>
-                <Td className="text-zinc-400">{c.contactName ?? "—"}</Td>
-                <Td>{c.email ? <a href={`mailto:${c.email}`} className="text-zinc-300 hover:underline">{c.email}</a> : <span className="text-zinc-600">—</span>}</Td>
-                <Td className="whitespace-nowrap text-zinc-300">{c.phone ?? <span className="text-zinc-600">—</span>}</Td>
-                <Td className="tabular-nums text-zinc-400">
+                <Td className="text-muted">{c.contactName ?? "—"}</Td>
+                <Td>{c.email ? <a href={`mailto:${c.email}`} className="text-body hover:underline">{c.email}</a> : <span className="text-faint">—</span>}</Td>
+                <Td className="whitespace-nowrap text-body">{c.phone ?? <span className="text-faint">—</span>}</Td>
+                <Td className="tabular-nums text-muted">
                   {c.projectCount}
-                  {c.activeCount > 0 && <span className="ml-1 text-emerald-400">({c.activeCount} en curso)</span>}
+                  {c.activeCount > 0 && <span className="ml-1 text-success">({c.activeCount} en curso)</span>}
                 </Td>
               </tr>
             ))}

@@ -21,10 +21,10 @@ export function NavLinks() {
             key={l.href}
             href={l.href}
             className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
-              active ? "bg-zinc-800/80 text-zinc-50" : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+              active ? "bg-ice text-ink" : "text-muted hover:bg-surface hover:text-ink"
             }`}
           >
-            <span className={`w-4 text-center ${active ? "text-violet-400" : "text-zinc-600"}`}>{l.icon}</span>
+            <span className={`w-4 text-center ${active ? "text-brand" : "text-faint"}`}>{l.icon}</span>
             {l.label}
           </Link>
         );
