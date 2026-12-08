@@ -24,10 +24,10 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
   const balance = Math.max(p.budgetCents - paidCents, 0);
 
   const summary = [
-    { label: "Presupuesto", value: formatMoney(p.budgetCents, p.currency), tone: "text-zinc-50" },
-    { label: "Cobrado", value: formatMoney(paidCents, p.currency), tone: "text-emerald-300" },
-    { label: "Saldo", value: formatMoney(balance, p.currency), tone: balance > 0 ? "text-amber-300" : "text-zinc-400" },
-    { label: "Pendiente agendado", value: formatMoney(pendingCents, p.currency), tone: "text-zinc-300" },
+    { label: "Presupuesto", value: formatMoney(p.budgetCents, p.currency), tone: "text-ink" },
+    { label: "Cobrado", value: formatMoney(paidCents, p.currency), tone: "text-success" },
+    { label: "Saldo", value: formatMoney(balance, p.currency), tone: balance > 0 ? "text-warning" : "text-muted" },
+    { label: "Pendiente agendado", value: formatMoney(pendingCents, p.currency), tone: "text-body" },
   ];
 
   return (
@@ -55,7 +55,7 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {summary.map((s) => (
           <Card key={s.label} className="p-5">
-            <p className="text-xs uppercase tracking-wide text-zinc-500">{s.label}</p>
+            <p className="text-xs uppercase tracking-wide text-muted">{s.label}</p>
             <p className={`mt-2 text-xl font-semibold tabular-nums ${s.tone}`}>{s.value}</p>
           </Card>
         ))}
@@ -70,16 +70,16 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
           <Card className="p-5">
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
               <div>
-                <dt className="text-xs uppercase tracking-wide text-zinc-500">Inicio</dt>
-                <dd className="mt-0.5 text-zinc-200">{formatDate(p.startDate)}</dd>
+                <dt className="text-xs uppercase tracking-wide text-muted">Inicio</dt>
+                <dd className="mt-0.5 text-ink">{formatDate(p.startDate)}</dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-wide text-zinc-500">Entrega</dt>
-                <dd className="mt-0.5 text-zinc-200">{formatDate(p.dueDate)}</dd>
+                <dt className="text-xs uppercase tracking-wide text-muted">Entrega</dt>
+                <dd className="mt-0.5 text-ink">{formatDate(p.dueDate)}</dd>
               </div>
               <div className="sm:col-span-2">
-                <dt className="text-xs uppercase tracking-wide text-zinc-500">Descripción / alcance</dt>
-                <dd className="mt-0.5 whitespace-pre-wrap text-zinc-300">{p.description || <span className="text-zinc-600">—</span>}</dd>
+                <dt className="text-xs uppercase tracking-wide text-muted">Descripción / alcance</dt>
+                <dd className="mt-0.5 whitespace-pre-wrap text-body">{p.description || <span className="text-faint">—</span>}</dd>
               </div>
             </dl>
           </Card>

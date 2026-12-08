@@ -36,7 +36,7 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
       client.phone && (
         <span className="flex flex-wrap items-center gap-2">
           <a href={`tel:${client.phone}`} className="hover:underline">{client.phone}</a>
-          {wa && <a href={wa} target="_blank" rel="noreferrer" className="text-xs text-emerald-400 hover:underline">WhatsApp ↗</a>}
+          {wa && <a href={wa} target="_blank" rel="noreferrer" className="text-xs text-success hover:underline">WhatsApp ↗</a>}
         </span>
       ),
     ],
@@ -64,14 +64,14 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
           <dl className="flex flex-col gap-4 text-sm">
             {info.map(([label, value]) => (
               <div key={label}>
-                <dt className="text-xs uppercase tracking-wide text-zinc-500">{label}</dt>
-                <dd className="mt-0.5 text-zinc-200">{value || <span className="text-zinc-600">—</span>}</dd>
+                <dt className="text-xs uppercase tracking-wide text-muted">{label}</dt>
+                <dd className="mt-0.5 text-ink">{value || <span className="text-faint">—</span>}</dd>
               </div>
             ))}
             {client.notes && (
               <div>
-                <dt className="text-xs uppercase tracking-wide text-zinc-500">Notas</dt>
-                <dd className="mt-0.5 whitespace-pre-wrap text-zinc-300">{client.notes}</dd>
+                <dt className="text-xs uppercase tracking-wide text-muted">Notas</dt>
+                <dd className="mt-0.5 whitespace-pre-wrap text-body">{client.notes}</dd>
               </div>
             )}
           </dl>
@@ -83,14 +83,14 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
           ) : (
             <Table head={["Proyecto", "Estado", "Cobrado", "Avance", "Entrega"]}>
               {projectRows.map((p) => (
-                <tr key={p.id} className="hover:bg-zinc-900/60">
-                  <Td><Link href={`/proyectos/${p.id}`} className="font-medium text-zinc-100 hover:underline">{p.name}</Link></Td>
+                <tr key={p.id} className="hover:bg-surface">
+                  <Td><Link href={`/proyectos/${p.id}`} className="font-medium text-ink hover:underline">{p.name}</Link></Td>
                   <Td><Badge tone={projectStatusTone[p.status]}>{projectStatusLabel[p.status]}</Badge></Td>
-                  <Td className="whitespace-nowrap tabular-nums text-zinc-300">
-                    {formatMoney(p.paidCents, p.currency)} <span className="text-zinc-500">/ {formatMoney(p.budgetCents, p.currency)}</span>
+                  <Td className="whitespace-nowrap tabular-nums text-body">
+                    {formatMoney(p.paidCents, p.currency)} <span className="text-muted">/ {formatMoney(p.budgetCents, p.currency)}</span>
                   </Td>
                   <Td><ProgressBar value={p.paidCents} max={p.budgetCents} /></Td>
-                  <Td className="text-zinc-400">{formatDate(p.dueDate)}</Td>
+                  <Td className="text-muted">{formatDate(p.dueDate)}</Td>
                 </tr>
               ))}
             </Table>

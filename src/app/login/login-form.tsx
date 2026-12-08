@@ -14,7 +14,7 @@ export function LoginForm() {
       <Field label="Contraseña">
         <input name="password" type="password" autoComplete="current-password" required className={inputClass} />
       </Field>
-      {state?.error && <p className="text-sm text-rose-400">{state.error}</p>}
+      {state?.error && <p className="text-sm text-danger">{state.error}</p>}
       <button type="submit" disabled={pending} className={`${buttonVariants.primary} w-full`}>
         {pending ? "Ingresando…" : "Ingresar"}
       </button>

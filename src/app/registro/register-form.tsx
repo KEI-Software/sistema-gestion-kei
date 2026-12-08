@@ -32,7 +32,7 @@ export function RegisterForm() {
       <Field label="Código de acceso">
         <input name="code" type="password" autoComplete="off" required className={inputClass} />
       </Field>
-      {state?.error && <p className="text-sm text-rose-400">{state.error}</p>}
+      {state?.error && <p className="text-sm text-danger">{state.error}</p>}
       <button type="submit" disabled={pending} className={`${buttonVariants.primary} w-full`}>
         {pending ? "Creando cuenta…" : "Crear cuenta"}
       </button>

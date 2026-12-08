@@ -25,29 +25,29 @@ export function PaymentsTable({ rows, showProject = true }: { rows: PaymentRow[]
   return (
     <Table head={["Fecha", ...(showProject ? ["Proyecto"] : []), "Concepto", "Medio", "Estado", "Monto", "Cargó", ""]}>
       {rows.map((p) => (
-        <tr key={p.id} className="hover:bg-zinc-900/60">
-          <Td className={`whitespace-nowrap tabular-nums ${p.status === "pendiente" && p.date < today ? "text-rose-400" : "text-zinc-400"}`}>
+        <tr key={p.id} className="hover:bg-surface">
+          <Td className={`whitespace-nowrap tabular-nums ${p.status === "pendiente" && p.date < today ? "text-danger" : "text-muted"}`}>
             {formatDate(p.date)}
           </Td>
           {showProject && (
             <Td>
-              <Link href={`/proyectos/${p.projectId}`} className="font-medium text-zinc-100 hover:underline">{p.projectName}</Link>
-              <Link href={`/clientes/${p.clientId}`} className="block text-xs text-zinc-500 hover:underline">{p.clientName}</Link>
+              <Link href={`/proyectos/${p.projectId}`} className="font-medium text-ink hover:underline">{p.projectName}</Link>
+              <Link href={`/clientes/${p.clientId}`} className="block text-xs text-muted hover:underline">{p.clientName}</Link>
             </Td>
           )}
-          <Td className="text-zinc-300">{p.concept ?? <span className="text-zinc-600">—</span>}</Td>
-          <Td className="whitespace-nowrap text-zinc-400">{paymentMethodLabel[p.method]}</Td>
+          <Td className="text-body">{p.concept ?? <span className="text-faint">—</span>}</Td>
+          <Td className="whitespace-nowrap text-muted">{paymentMethodLabel[p.method]}</Td>
           <Td><Badge tone={paymentStatusTone[p.status]}>{paymentStatusLabel[p.status]}</Badge></Td>
-          <Td className="whitespace-nowrap text-right font-medium tabular-nums text-zinc-100">{formatMoney(p.amountCents, p.currency)}</Td>
-          <Td className="text-xs text-zinc-500">{p.createdByName ?? "—"}</Td>
+          <Td className="whitespace-nowrap text-right font-medium tabular-nums text-ink">{formatMoney(p.amountCents, p.currency)}</Td>
+          <Td className="text-xs text-muted">{p.createdByName ?? "—"}</Td>
           <Td>
             <div className="flex justify-end gap-1">
               {p.status === "pendiente" && (
-                <ConfirmAction action={markPaymentCollected.bind(null, p.id)} variant="ghost" className="!px-2 !py-1 text-xs text-emerald-400">
+                <ConfirmAction action={markPaymentCollected.bind(null, p.id)} variant="ghost" className="!px-2 !py-1 text-xs text-success">
                   Marcar cobrado
                 </ConfirmAction>
               )}
-              <ConfirmAction action={deletePayment.bind(null, p.id)} message="¿Eliminar este pago?" variant="ghost" className="!px-2 !py-1 text-xs hover:!text-rose-400">
+              <ConfirmAction action={deletePayment.bind(null, p.id)} message="¿Eliminar este pago?" variant="ghost" className="!px-2 !py-1 text-xs hover:!text-danger">
                 Eliminar
               </ConfirmAction>
             </div>

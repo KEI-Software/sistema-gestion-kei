@@ -30,16 +30,16 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/proyect
         ) : (
           <Table head={["Proyecto", "Cliente", "Estado", "Responsable", "Cobrado / Total", "Avance", "Entrega"]}>
             {rows.map((p) => (
-              <tr key={p.id} className="hover:bg-zinc-900/60">
-                <Td><Link href={`/proyectos/${p.id}`} className="font-medium text-zinc-100 hover:underline">{p.name}</Link></Td>
-                <Td><Link href={`/clientes/${p.clientId}`} className="text-zinc-400 hover:underline">{p.clientName}</Link></Td>
+              <tr key={p.id} className="hover:bg-surface">
+                <Td><Link href={`/proyectos/${p.id}`} className="font-medium text-ink hover:underline">{p.name}</Link></Td>
+                <Td><Link href={`/clientes/${p.clientId}`} className="text-muted hover:underline">{p.clientName}</Link></Td>
                 <Td><Badge tone={projectStatusTone[p.status]}>{projectStatusLabel[p.status]}</Badge></Td>
-                <Td className="text-zinc-400">{p.ownerName ?? "—"}</Td>
-                <Td className="whitespace-nowrap tabular-nums text-zinc-300">
-                  {formatMoney(p.paidCents, p.currency)} <span className="text-zinc-500">/ {formatMoney(p.budgetCents, p.currency)}</span>
+                <Td className="text-muted">{p.ownerName ?? "—"}</Td>
+                <Td className="whitespace-nowrap tabular-nums text-body">
+                  {formatMoney(p.paidCents, p.currency)} <span className="text-muted">/ {formatMoney(p.budgetCents, p.currency)}</span>
                 </Td>
                 <Td><ProgressBar value={p.paidCents} max={p.budgetCents} /></Td>
-                <Td className="whitespace-nowrap text-zinc-400">{formatDate(p.dueDate)}</Td>
+                <Td className="whitespace-nowrap text-muted">{formatDate(p.dueDate)}</Td>
               </tr>
             ))}
           </Table>

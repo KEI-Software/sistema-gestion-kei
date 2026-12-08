@@ -30,8 +30,8 @@ export function ActionForm({
   return (
     <form ref={ref} action={formAction} className={`flex flex-col gap-4 ${className}`}>
       {children}
-      {state?.error && <p className="rounded-lg border border-rose-900/60 bg-rose-950/40 px-3 py-2 text-sm text-rose-300">{state.error}</p>}
-      {state?.ok && <p className="rounded-lg border border-emerald-900/60 bg-emerald-950/40 px-3 py-2 text-sm text-emerald-300">{state.ok}</p>}
+      {state?.error && <p className="rounded-lg border border-danger/25 bg-danger/10 px-3 py-2 text-sm text-danger">{state.error}</p>}
+      {state?.ok && <p className="rounded-lg border border-success/25 bg-success/10 px-3 py-2 text-sm text-success">{state.ok}</p>}
       <div>
         <SubmitButton>{submitLabel}</SubmitButton>
       </div>

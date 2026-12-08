@@ -49,11 +49,11 @@ export const projectStatusLabel: Record<ProjectStatus, string> = {
 };
 
 export const projectStatusTone: Record<ProjectStatus, string> = {
-  propuesta: "bg-sky-500/15 text-sky-300 ring-sky-500/30",
-  en_curso: "bg-emerald-500/15 text-emerald-300 ring-emerald-500/30",
-  pausado: "bg-amber-500/15 text-amber-300 ring-amber-500/30",
-  terminado: "bg-zinc-500/15 text-zinc-300 ring-zinc-500/30",
-  cancelado: "bg-rose-500/15 text-rose-300 ring-rose-500/30",
+  propuesta: "bg-brand/10 text-info ring-brand/30",
+  en_curso: "bg-success/10 text-success ring-success/25",
+  pausado: "bg-warning/10 text-warning ring-warning/25",
+  terminado: "bg-ice text-muted ring-line-strong",
+  cancelado: "bg-danger/10 text-danger ring-danger/25",
 };
 
 export const paymentMethodLabel: Record<PaymentMethod, string> = {
@@ -71,6 +71,6 @@ export const paymentStatusLabel: Record<PaymentStatus, string> = {
 };
 
 export const paymentStatusTone: Record<PaymentStatus, string> = {
-  cobrado: "bg-emerald-500/15 text-emerald-300 ring-emerald-500/30",
-  pendiente: "bg-amber-500/15 text-amber-300 ring-amber-500/30",
+  cobrado: "bg-success/10 text-success ring-success/25",
+  pendiente: "bg-warning/10 text-warning ring-warning/25",
 };
