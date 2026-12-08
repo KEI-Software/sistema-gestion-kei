@@ -1,0 +1,40 @@
+{% extends "app.html" %}
+{% load studio_extras %}
+{% block title %}Proyectos · {% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="text-3xl font-bold tracking-tight text-ink">Proyectos</h1>
+    <div class="mt-1 text-sm text-muted">{{ projects|length }} proyecto{{ projects|length|pluralize }}</div>
+  </div>
+  <a href="{% url 'project_create' %}" class="btn-primary">+ Nuevo proyecto</a>
+</div>
+{% include "partials/tabs.html" with tabs=tabs active=active_status %}
+<div class="card">
+  {% if projects %}
+  <div class="overflow-x-auto">
+    <table class="data-table">
+      <thead><tr><th>Proyecto</th><th>Cliente</th><th>Estado</th><th>Responsable</th><th>Cobrado / Total</th><th>Avance</th><th>Entrega</th></tr></thead>
+      <tbody>
+        {% for p in projects %}
+        <tr>
+          <td><a href="{% url 'project_detail' p.pk %}" class="font-medium text-ink hover:underline">{{ p.name }}</a></td>
+          <td><a href="{% url 'client_detail' p.client_id %}" class="text-muted hover:underline">{{ p.client.name }}</a></td>
+          <td><span class="badge {{ p.status|project_tone }}">{{ p.get_status_display }}</span></td>
+          <td class="text-muted">{% if p.owner %}{{ p.owner|display_name }}{% else %}—{% endif %}</td>
+          <td class="whitespace-nowrap tabular-nums text-body">{{ p.paid_cents|money:p.currency }} <span class="text-muted">/ {{ p.budget_cents|money:p.currency }}</span></td>
+          <td>{% progress p.paid_cents p.budget_cents %}</td>
+          <td class="whitespace-nowrap text-muted">{{ p.due_date|fdate }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="flex flex-col items-center gap-3 px-6 py-12 text-center">
+    <p class="text-sm font-medium text-body">No hay proyectos para mostrar</p>
+    <a href="{% url 'project_create' %}" class="btn-primary">Crear proyecto</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

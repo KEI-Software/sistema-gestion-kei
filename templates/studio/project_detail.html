@@ -1,0 +1,72 @@
+{% extends "app.html" %}
+{% load studio_extras %}
+{% block title %}{{ p.name }} · {% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <a href="{% url 'project_list' %}" class="mb-2 inline-block text-xs text-muted hover:text-ink">← Proyectos</a>
+    <h1 class="text-3xl font-bold tracking-tight text-ink">{{ p.name }}</h1>
+    <div class="mt-1 text-sm text-muted">
+      <span class="flex flex-wrap items-center gap-2">
+        <span class="badge {{ p.status|project_tone }}">{{ p.get_status_display }}</span>
+        <a href="{% url 'client_detail' p.client_id %}" class="hover:underline">{{ p.client.name }}</a>
+        {% if p.owner %}<span>· Responsable: {{ p.owner|display_name }}</span>{% endif %}
+      </span>
+    </div>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="{% url 'project_edit' p.pk %}" class="btn-secondary">Editar</a>
+    <form method="post" action="{% url 'project_delete' p.pk %}" data-confirm="¿Eliminar el proyecto &quot;{{ p.name }}&quot; y todos sus pagos?">{% csrf_token %}
+      <button class="btn-danger">Eliminar</button>
+    </form>
+  </div>
+</div>
+
+<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+  <div class="card p-5"><p class="eyebrow">Presupuesto</p><p class="mt-2 text-xl font-semibold tabular-nums text-ink">{{ p.budget_cents|money:p.currency }}</p></div>
+  <div class="card p-5"><p class="eyebrow">Cobrado</p><p class="mt-2 text-xl font-semibold tabular-nums text-success">{{ p.paid_cents|money:p.currency }}</p></div>
+  <div class="card p-5"><p class="eyebrow">Saldo</p><p class="mt-2 text-xl font-semibold tabular-nums {% if balance > 0 %}text-warning{% else %}text-muted{% endif %}">{{ balance|money:p.currency }}</p></div>
+  <div class="card p-5"><p class="eyebrow">Pendiente agendado</p><p class="mt-2 text-xl font-semibold tabular-nums text-body">{{ p.pending_cents|money:p.currency }}</p></div>
+</div>
+
+<div class="mt-6 grid gap-6 lg:grid-cols-3">
+  <div class="flex flex-col gap-6 lg:col-span-2">
+    <section class="card">
+      <div class="card-header">
+        <h2 class="text-sm font-semibold text-ink">Pagos</h2>
+        {% progress p.paid_cents p.budget_cents %}
+      </div>
+      {% if payments %}
+        {% include "partials/payments_table.html" with show_project=False %}
+      {% else %}
+        <p class="px-6 py-12 text-center text-sm font-medium text-body">Todavía no hay pagos registrados</p>
+      {% endif %}
+    </section>
+    <div class="card p-5">
+      <dl class="grid gap-4 text-sm sm:grid-cols-2">
+        <div><dt class="eyebrow">Inicio</dt><dd class="mt-0.5 text-ink">{{ p.start_date|fdate }}</dd></div>
+        <div><dt class="eyebrow">Entrega</dt><dd class="mt-0.5 text-ink">{{ p.due_date|fdate }}</dd></div>
+        <div class="sm:col-span-2"><dt class="eyebrow">Descripción / alcance</dt><dd class="mt-0.5 whitespace-pre-wrap text-body">{% if p.description %}{{ p.description }}{% else %}<span class="text-faint">—</span>{% endif %}</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <section class="card h-fit">
+    <div class="card-header"><h2 class="text-sm font-semibold text-ink">Registrar pago ({{ p.currency }})</h2></div>
+    <div class="p-5">
+      <form method="post" action="{% url 'payment_add' p.pk %}" class="flex flex-col gap-4">
+        {% csrf_token %}
+        {% field payment_form.amount %}
+        {% if balance > 0 and not payment_form.is_bound %}<p class="-mt-3 text-xs text-muted">Saldo: {{ balance|money:p.currency }}</p>{% endif %}
+        {% field payment_form.date %}
+        <div class="grid grid-cols-2 gap-3">
+          {% field payment_form.status %}
+          {% field payment_form.method %}
+        </div>
+        {% field payment_form.concept %}
+        <div><button type="submit" class="btn-primary">Registrar pago</button></div>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}

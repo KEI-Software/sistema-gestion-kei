@@ -1,0 +1,21 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es" class="h-full antialiased">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}{% endblock %}KEI Management Studio</title>
+  <link rel="icon" href="{% static 'favicon.ico' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body class="min-h-full font-sans">
+  {% block body %}{% endblock %}
+  <script>
+    // Confirmación para formularios con data-confirm (eliminar, etc.).
+    document.addEventListener("submit", function (e) {
+      var msg = e.target.dataset && e.target.dataset.confirm;
+      if (msg && !window.confirm(msg)) e.preventDefault();
+    });
+  </script>
+</body>
+</html>

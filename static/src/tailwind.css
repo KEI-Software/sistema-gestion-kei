@@ -1,0 +1,135 @@
+@import "tailwindcss";
+
+/* El CSS compilado (static/css/app.css) va commiteado: npm run build:css */
+@source "../../templates";
+@source "../../studio";
+
+/*
+ * Design system KEI Software — tema claro.
+ * Fuente: manual de marca (azul UI, azul marino, fondo claro, azul hielo)
+ * Tipografías: Glacial Indifference (títulos) + Montserrat (cuerpo).
+ */
+@font-face {
+  font-family: "Montserrat";
+  src: url("../fonts/Montserrat-VF.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Glacial Indifference";
+  src: url("../fonts/GlacialIndifference-Regular.otf") format("opentype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Glacial Indifference";
+  src: url("../fonts/GlacialIndifference-Bold.otf") format("opentype");
+  font-weight: 700;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Glacial Indifference", "Montserrat", ui-sans-serif, system-ui, sans-serif;
+
+  /* Marca */
+  --color-brand: #3f7dff; /* Azul UI: acciones, acentos, foco */
+  --color-brand-hover: #2f6bf0;
+  --color-brand-strong: #2a52d6; /* texto de enlaces sobre fondo claro (contraste AA) */
+  --color-ink: #16205e; /* Azul marino: títulos y texto principal */
+  --color-ice: #dfe8fd; /* Azul hielo: hover, seleccionado, píldoras */
+
+  /* Superficies */
+  --color-canvas: #f9fafc; /* Fondo de página */
+  --color-surface: #ffffff; /* Tarjetas, inputs, sidebar */
+  --color-line: #e3e8f4; /* Bordes finos */
+  --color-line-strong: #c9d3ec;
+
+  /* Texto */
+  --color-body: #2c3556;
+  --color-muted: #5b6685;
+  --color-faint: #8e98b4;
+
+  /* Estados */
+  --color-success: #0b7a55;
+  --color-warning: #a8590a;
+  --color-danger: #c4243f;
+  --color-info: #2a52d6;
+
+  --radius-card: 0.875rem;
+  --shadow-card: 0 1px 2px rgb(22 32 94 / 0.04), 0 4px 16px -8px rgb(22 32 94 / 0.08);
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+  body {
+    background: var(--color-canvas);
+    color: var(--color-body);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+  ::selection {
+    background: var(--color-ice);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:pointer-events-none disabled:opacity-50 bg-brand text-white shadow-sm hover:bg-brand-hover;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:pointer-events-none disabled:opacity-50 border border-line bg-surface text-ink hover:bg-ice;
+  }
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:pointer-events-none disabled:opacity-50 border border-danger/25 bg-danger/10 text-danger hover:bg-danger/15;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:pointer-events-none disabled:opacity-50 text-muted hover:bg-ice hover:text-ink;
+  }
+  .btn-sm {
+    @apply px-2 py-1 text-xs;
+  }
+  .card {
+    @apply rounded-card border border-line bg-surface shadow-card;
+  }
+  .card-header {
+    @apply flex items-center justify-between border-b border-line px-5 py-3.5;
+  }
+  .eyebrow {
+    @apply text-xs uppercase tracking-wide text-muted;
+  }
+  .badge {
+    @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset;
+  }
+  .data-table {
+    @apply w-full text-sm;
+  }
+  .data-table thead tr {
+    @apply border-b border-line text-left text-xs uppercase tracking-wide text-muted;
+  }
+  .data-table th {
+    @apply whitespace-nowrap px-5 py-3 font-medium;
+  }
+  .data-table tbody {
+    @apply divide-y divide-line;
+  }
+  .data-table td {
+    @apply px-5 py-3 align-middle;
+  }
+  .data-table tbody tr {
+    @apply hover:bg-canvas;
+  }
+}

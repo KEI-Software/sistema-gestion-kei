@@ -1,76 +1,75 @@
 # KEI Management Studio
 
 Sistema interno de KEI Software para gestionar **clientes** (con su contacto), **proyectos** y **pagos**.
-Cada integrante del equipo crea su propia cuenta en `/registro` con el **código de acceso** del equipo.
+Cada integrante crea su cuenta en `/registro/` con el **código de acceso** del equipo.
 
 ## Stack
 
-- Next.js 16 (App Router, Server Actions) + TypeScript + Tailwind CSS 4
-- Drizzle ORM + SQLite/libSQL (archivo local en desarrollo, [Turso](https://turso.tech) en producción)
-- Login propio: contraseñas con bcrypt, sesión en cookie httpOnly firmada (JWT con `jose`)
+- Django 6 (vistas + templates) con Tailwind CSS 4 (CSS compilado y commiteado en `static/css/app.css`)
+- Postgres en **Supabase** (`psycopg` + `dj-database-url`)
+- Login con `django.contrib.auth` (sesiones por cookie). Todo exige sesión salvo `/login/` y `/registro/`
+- Despliegue en **Vercel** (runtime de Python, entrada `config/wsgi.py`), estáticos con WhiteNoise
+- Design system claro de la marca KEI: tokens en `static/src/tailwind.css` (Glacial Indifference + Montserrat)
 
 ## Primeros pasos
 
 ```bash
-npm install
-npm run setup     # crea .env.local con AUTH_SECRET y 3 usuarios con contraseñas aleatorias
-npm run db:push   # crea las tablas en data/kei.db
-npm run db:seed   # crea los 3 usuarios definidos en KEI_USERS
-npm run dev       # http://localhost:3000
+python -m venv .venv
+.venv\Scripts\activate            # en Linux/Mac: source .venv/bin/activate
+pip install -r requirements.txt
+python scripts/setup_env.py       # crea .env.local (clave, código de registro, 3 usuarios)
+# → editá .env.local y pegá tu DATABASE_URL de Supabase
+python manage.py migrate
+python manage.py seed_users       # crea los usuarios de KEI_USERS
+python manage.py runserver        # http://localhost:8000
 ```
 
-### Cuentas
+### Base de datos (Supabase)
 
-- **Crear cuenta**: desde el login → "Crear cuenta" (`/registro`). Pide nombre, usuario, contraseña
-  y el código de acceso (`REGISTRATION_CODE`). Sin ese código nadie puede registrarse, porque la app es pública
-  y muestra datos de clientes y pagos. Si `REGISTRATION_CODE` no está definido, el registro queda deshabilitado.
-- Para cambiar el código, cambiá `REGISTRATION_CODE` (en `.env.local` o en Vercel) y volvé a desplegar.
-  Las cuentas ya creadas siguen funcionando.
-- `KEI_USERS` + `npm run db:seed` es opcional: crea usuarios iniciales de una vez (formato `usuario|Nombre|contraseña`).
+`DATABASE_URL` es la cadena de conexión de Supabase (Project Settings → Database → Connection string → URI).
+En Vercel usá la del **pooler** (puerto `6543`): el código desactiva los cursores del lado del servidor
+automáticamente cuando detecta el pooler. SSL queda en `require`.
 
-`.env.local` **no se sube a git**.
+### Variables de entorno
+
+| Variable | Para qué |
+|---|---|
+| `DATABASE_URL` | Postgres de Supabase (obligatoria) |
+| `DJANGO_SECRET_KEY` | Firma de sesiones (obligatoria fuera de debug) |
+| `DJANGO_DEBUG` | `True` solo en tu máquina |
+| `REGISTRATION_CODE` | Código para `/registro/`. Sin definir, el registro queda deshabilitado |
+| `KEI_USERS` | `usuario\|Nombre\|contraseña,…` para `seed_users` (opcional) |
+| `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS` | Dominios propios, separados por coma (los `*.vercel.app` ya están) |
+
+### Estilos
+
+El CSS compilado va commiteado. Si cambiás clases o tokens:
+
+```bash
+npm install
+npm run build:css      # o npm run watch:css
+```
+
+### Tests
+
+```bash
+python manage.py test studio
+```
+
+Los tests corren contra la `DATABASE_URL` configurada (Django crea una base `test_…`). Para correrlos sin Postgres:
+`DATABASE_URL=sqlite:///test.sqlite3`.
+
+## Deploy en Vercel
+
+1. Importá el repo en Vercel (se detecta Django por `manage.py` + `config/wsgi.py`).
+2. Cargá las variables de la tabla de arriba (con `DJANGO_DEBUG` sin definir).
+3. Corré las migraciones contra Supabase una vez: `python manage.py migrate` (con la `DATABASE_URL` de producción).
 
 ## Funcionalidades
 
 - **Resumen**: clientes, proyectos en curso, propuestas, cobrado del mes y saldo por cobrar (por moneda),
   pagos pendientes (vencidos en rojo) y últimos cobros.
-- **Clientes**: datos de contacto (persona, email, teléfono con link a WhatsApp, web, ubicación, notas) y sus proyectos.
-- **Proyectos**: estado (propuesta / en curso / pausado / terminado / cancelado), responsable, moneda (USD/ARS),
-  presupuesto, fechas, alcance y avance de cobro.
-- **Pagos**: se registran desde cada proyecto, como *cobrado* o *pendiente* (cuotas a cobrar). Listado general con filtros.
-
-## Scripts
-
-| Script | Qué hace |
-| --- | --- |
-| `npm run dev` | Servidor de desarrollo |
-| `npm run build` / `start` | Build y servidor de producción |
-| `npm run db:push` | Aplica el esquema (`src/db/schema.ts`) a la base |
-| `npm run db:seed` | Crea los usuarios de `KEI_USERS` |
-| `npm run db:studio` | Abre Drizzle Studio para ver/editar la base |
-
-## Estructura
-
-```
-src/
-  app/login/            pantalla de login
-  app/(app)/            páginas protegidas (resumen, clientes, proyectos, pagos, cuenta)
-  components/           UI compartida
-  db/schema.ts          tablas: users, clients, projects, payments
-  lib/actions.ts        server actions (login, CRUD)
-  lib/queries.ts        consultas
-  lib/auth.ts           sesión y requireUser()
-  proxy.ts              redirige a /login si no hay sesión
-scripts/                setup de .env.local y seed de usuarios
-```
-
-## Producción
-
-Desplegado en Vercel (proyecto `gestion-kei`) con una base Turso creada desde el Vercel Marketplace.
-La integración define `TURSO_DATABASE_URL` y `TURSO_AUTH_TOKEN` (el código también acepta
-`DATABASE_URL` / `DATABASE_AUTH_TOKEN`). Además hay que tener `AUTH_SECRET` y `REGISTRATION_CODE` en Vercel.
-
-Para cambiar el esquema en producción: bajar las variables con
-`vercel env pull .vercel/.env.production.local --environment production` y correr
-`npx tsx --env-file=.vercel/.env.production.local node_modules/drizzle-kit/bin.cjs push`.
-Borrar ese archivo después.
+- **Clientes**: contacto (persona, email, teléfono con link a WhatsApp, web, ubicación, notas) y sus proyectos.
+- **Proyectos**: estado, responsable, moneda (USD/ARS), presupuesto, fechas, alcance y avance de cobro.
+- **Pagos**: se registran desde cada proyecto como *cobrado* o *pendiente*. Listado general con filtros.
+- **Admin** de Django en `/admin/` (requiere un superusuario: `python manage.py createsuperuser`).

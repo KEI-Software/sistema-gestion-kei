@@ -1,0 +1,25 @@
+{% extends "app.html" %}
+{% load studio_extras %}
+{% block title %}{% if client %}Editar cliente{% else %}Nuevo cliente{% endif %} · {% endblock %}
+{% block content %}
+<div class="mb-6">
+  {% if client %}<a href="{% url 'client_detail' client.pk %}" class="mb-2 inline-block text-xs text-muted hover:text-ink">← {{ client.name }}</a>
+  {% else %}<a href="{% url 'client_list' %}" class="mb-2 inline-block text-xs text-muted hover:text-ink">← Clientes</a>{% endif %}
+  <h1 class="text-3xl font-bold tracking-tight text-ink">{% if client %}Editar cliente{% else %}Nuevo cliente{% endif %}</h1>
+</div>
+<div class="card max-w-3xl p-6">
+  <form method="post" class="flex flex-col gap-4">
+    {% csrf_token %}
+    <div class="grid gap-4 sm:grid-cols-2">
+      {% field form.name "sm:col-span-2" %}
+      {% field form.contact_name %}
+      {% field form.email %}
+      {% field form.phone %}
+      {% field form.website %}
+      {% field form.location "sm:col-span-2" %}
+      {% field form.notes "sm:col-span-2" %}
+    </div>
+    <div><button type="submit" class="btn-primary">{% if client %}Guardar cambios{% else %}Crear cliente{% endif %}</button></div>
+  </form>
+</div>
+{% endblock %}

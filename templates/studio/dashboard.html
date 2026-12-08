@@ -1,0 +1,112 @@
+{% extends "app.html" %}
+{% load studio_extras %}
+{% block title %}Resumen · {% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="text-3xl font-bold tracking-tight text-ink">Hola, {{ request.user|display_name|first_word }}</h1>
+    <div class="mt-1 text-sm text-muted">Resumen general de KEI Software</div>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="{% url 'client_create' %}" class="btn-secondary">+ Cliente</a>
+    <a href="{% url 'project_create' %}" class="btn-primary">+ Proyecto</a>
+  </div>
+</div>
+
+<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+  <a href="{% url 'client_list' %}" class="card p-5 transition hover:border-brand/40">
+    <p class="eyebrow">Clientes</p>
+    <p class="mt-2 text-3xl font-semibold tabular-nums text-ink">{{ counts.clients }}</p>
+  </a>
+  <a href="{% url 'project_list' %}?estado=en_curso" class="card p-5 transition hover:border-brand/40">
+    <p class="eyebrow">Proyectos en curso</p>
+    <p class="mt-2 text-3xl font-semibold tabular-nums text-ink">{{ counts.active }}</p>
+  </a>
+  <a href="{% url 'project_list' %}?estado=propuesta" class="card p-5 transition hover:border-brand/40">
+    <p class="eyebrow">Propuestas abiertas</p>
+    <p class="mt-2 text-3xl font-semibold tabular-nums text-ink">{{ counts.proposals }}</p>
+  </a>
+  <div class="card p-5">
+    <p class="eyebrow">Cobrado en {{ today|month_es }}</p>
+    <div class="mt-2 text-xl font-semibold tabular-nums text-success">{% include "partials/money_list.html" with values=collected_this_month %}</div>
+  </div>
+  <div class="card p-5">
+    <p class="eyebrow">Saldo por cobrar</p>
+    <div class="mt-2 text-xl font-semibold tabular-nums text-warning">{% include "partials/money_list.html" with values=outstanding %}</div>
+  </div>
+</div>
+
+<div class="mt-6 grid gap-6 lg:grid-cols-2">
+  <section class="card lg:col-span-2">
+    <div class="card-header">
+      <h2 class="text-sm font-semibold text-ink">Proyectos en curso</h2>
+      <a href="{% url 'project_list' %}" class="text-xs text-muted hover:text-ink">Ver todos →</a>
+    </div>
+    {% if active %}
+    <ul class="divide-y divide-line">
+      {% for p in active %}
+      <li>
+        <a href="{% url 'project_detail' p.pk %}" class="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3 hover:bg-canvas">
+          <div class="min-w-0 flex-1">
+            <p class="truncate font-medium text-ink">{{ p.name }}</p>
+            <p class="text-xs text-muted">{{ p.client.name }}{% if p.owner %} · {{ p.owner|display_name }}{% endif %}{% if p.due_date %} · entrega {{ p.due_date|fdate }}{% endif %}</p>
+          </div>
+          <div class="text-right text-sm tabular-nums">
+            <span class="text-ink">{{ p.paid_cents|money:p.currency }}</span>
+            <span class="text-muted"> / {{ p.budget_cents|money:p.currency }}</span>
+          </div>
+          {% progress p.paid_cents p.budget_cents %}
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="px-6 py-12 text-center text-sm font-medium text-body">No hay proyectos en curso</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <h2 class="text-sm font-semibold text-ink">Pagos pendientes</h2>
+      <a href="{% url 'payment_list' %}?estado=pendiente" class="text-xs text-muted hover:text-ink">Ver todos →</a>
+    </div>
+    {% if upcoming %}
+    <ul class="divide-y divide-line">
+      {% for p in upcoming %}
+      <li class="flex items-center justify-between gap-4 px-5 py-3">
+        <div class="min-w-0">
+          <a href="{% url 'project_detail' p.project_id %}" class="block truncate text-sm font-medium text-ink hover:underline">{{ p.project.name }}</a>
+          <p class="text-xs text-muted">{{ p.project.client.name }} · <span class="{% if p.date < today %}text-danger{% endif %}">{{ p.date|fdate }}</span></p>
+        </div>
+        <span class="text-sm font-medium tabular-nums text-warning">{{ p.amount_cents|money:p.project.currency }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="px-6 py-12 text-center text-sm font-medium text-body">No hay pagos pendientes</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <h2 class="text-sm font-semibold text-ink">Últimos cobros</h2>
+      <a href="{% url 'payment_list' %}" class="text-xs text-muted hover:text-ink">Ver todos →</a>
+    </div>
+    {% if recent %}
+    <ul class="divide-y divide-line">
+      {% for p in recent %}
+      <li class="flex items-center justify-between gap-4 px-5 py-3">
+        <div class="min-w-0">
+          <a href="{% url 'project_detail' p.project_id %}" class="block truncate text-sm font-medium text-ink hover:underline">{{ p.project.name }}</a>
+          <p class="text-xs text-muted">{{ p.project.client.name }} · {{ p.date|fdate }} · {{ p.get_method_display }}</p>
+        </div>
+        <span class="text-sm font-medium tabular-nums text-success">{{ p.amount_cents|money:p.project.currency }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="px-6 py-12 text-center text-sm font-medium text-body">Todavía no hay cobros registrados</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

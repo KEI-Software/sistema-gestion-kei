@@ -1,0 +1,6 @@
+<div class="flex items-center gap-2">
+  <div class="h-1.5 w-20 overflow-hidden rounded-full bg-ice">
+    <div class="h-full rounded-full {% if pct >= 100 %}bg-success{% else %}bg-brand{% endif %}" style="width: {{ pct }}%"></div>
+  </div>
+  <span class="text-xs tabular-nums text-muted">{{ pct }}%</span>
+</div>
