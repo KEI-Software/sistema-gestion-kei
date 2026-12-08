@@ -1,0 +1,60 @@
+{% extends "app.html" %}
+{% load studio_extras %}
+{% block title %}{{ client.name }} · {% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <a href="{% url 'client_list' %}" class="mb-2 inline-block text-xs text-muted hover:text-ink">← Clientes</a>
+    <h1 class="text-3xl font-bold tracking-tight text-ink">{{ client.name }}</h1>
+    <div class="mt-1 text-sm text-muted">Cliente desde {{ client.created_at|date:"d/m/Y" }}</div>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="{% url 'client_edit' client.pk %}" class="btn-secondary">Editar</a>
+    <form method="post" action="{% url 'client_delete' client.pk %}" data-confirm="¿Eliminar a {{ client.name }}? Se borran también sus proyectos y pagos.">{% csrf_token %}
+      <button class="btn-danger">Eliminar</button>
+    </form>
+  </div>
+</div>
+
+<div class="grid gap-6 lg:grid-cols-3">
+  <div class="card p-5">
+    <dl class="flex flex-col gap-4 text-sm">
+      <div><dt class="eyebrow">Contacto</dt><dd class="mt-0.5 text-ink">{{ client.contact_name|default:"—" }}</dd></div>
+      <div><dt class="eyebrow">Email</dt><dd class="mt-0.5 text-ink">{% if client.email %}<a href="mailto:{{ client.email }}" class="hover:underline">{{ client.email }}</a>{% else %}<span class="text-faint">—</span>{% endif %}</dd></div>
+      <div><dt class="eyebrow">Teléfono</dt><dd class="mt-0.5 text-ink">
+        {% if client.phone %}<span class="flex flex-wrap items-center gap-2"><a href="tel:{{ client.phone }}" class="hover:underline">{{ client.phone }}</a>{% if whatsapp %}<a href="{{ whatsapp }}" target="_blank" rel="noreferrer" class="text-xs text-success hover:underline">WhatsApp ↗</a>{% endif %}</span>{% else %}<span class="text-faint">—</span>{% endif %}
+      </dd></div>
+      <div><dt class="eyebrow">Web</dt><dd class="mt-0.5 text-ink">{% if client.website %}<a href="{{ website_href }}" target="_blank" rel="noreferrer" class="hover:underline">{{ client.website }} ↗</a>{% else %}<span class="text-faint">—</span>{% endif %}</dd></div>
+      <div><dt class="eyebrow">Ubicación</dt><dd class="mt-0.5 text-ink">{{ client.location|default:"—" }}</dd></div>
+      {% if client.notes %}<div><dt class="eyebrow">Notas</dt><dd class="mt-0.5 whitespace-pre-wrap text-body">{{ client.notes }}</dd></div>{% endif %}
+    </dl>
+  </div>
+
+  <section class="card lg:col-span-2">
+    <div class="card-header">
+      <h2 class="text-sm font-semibold text-ink">Proyectos</h2>
+      <a href="{% url 'project_create' %}?cliente={{ client.pk }}" class="btn-ghost">+ Proyecto</a>
+    </div>
+    {% if projects %}
+    <div class="overflow-x-auto">
+      <table class="data-table">
+        <thead><tr><th>Proyecto</th><th>Estado</th><th>Cobrado</th><th>Avance</th><th>Entrega</th></tr></thead>
+        <tbody>
+          {% for p in projects %}
+          <tr>
+            <td><a href="{% url 'project_detail' p.pk %}" class="font-medium text-ink hover:underline">{{ p.name }}</a></td>
+            <td><span class="badge {{ p.status|project_tone }}">{{ p.get_status_display }}</span></td>
+            <td class="whitespace-nowrap tabular-nums text-body">{{ p.paid_cents|money:p.currency }} <span class="text-muted">/ {{ p.budget_cents|money:p.currency }}</span></td>
+            <td>{% progress p.paid_cents p.budget_cents %}</td>
+            <td class="text-muted">{{ p.due_date|fdate }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="px-6 py-12 text-center text-sm font-medium text-body">Este cliente no tiene proyectos</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "app.html" %}
+{% load studio_extras %}
+{% block title %}Pagos · {% endblock %}
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-3xl font-bold tracking-tight text-ink">Pagos</h1>
+  <div class="mt-1 text-sm text-muted">
+    <span class="flex flex-wrap gap-x-4 gap-y-1">
+      {% for st, cur, v in totals %}
+        <span>{% if st == 'cobrado' %}Cobrado{% else %}Pendiente{% endif %}: <span class="{% if st == 'cobrado' %}text-success{% else %}text-warning{% endif %}">{{ v|money:cur }}</span></span>
+      {% endfor %}
+    </span>
+  </div>
+</div>
+<div class="flex flex-wrap gap-3">
+  {% include "partials/tabs.html" with tabs=status_tabs active=active_status %}
+  {% include "partials/tabs.html" with tabs=currency_tabs active=active_currency %}
+</div>
+<div class="card">
+  {% if payments %}
+    {% include "partials/payments_table.html" with show_project=True %}
+  {% else %}
+  <div class="flex flex-col items-center gap-3 px-6 py-12 text-center">
+    <p class="text-sm font-medium text-body">No hay pagos para mostrar</p>
+    <p class="text-xs text-muted">Los pagos se registran desde la página de cada proyecto.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

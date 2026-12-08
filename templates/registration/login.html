@@ -1,0 +1,16 @@
+{% extends "auth_base.html" %}
+{% load studio_extras %}
+{% block title %}Ingresar · {% endblock %}
+{% block heading %}KEI Management Studio{% endblock %}
+{% block subheading %}Acceso exclusivo del equipo{% endblock %}
+{% block form %}
+<form method="post" class="flex flex-col gap-4">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  {% field form.username %}
+  {% field form.password %}
+  {% if form.non_field_errors %}<p class="text-sm text-danger">{{ form.non_field_errors.0 }}</p>{% endif %}
+  <button type="submit" class="btn-primary">Ingresar</button>
+</form>
+{% endblock %}
+{% block footer %}¿No tenés cuenta? <a href="{% url 'register' %}" class="font-medium text-brand-strong hover:underline">Crear cuenta</a>{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "app.html" %}
+{% load studio_extras %}
+{% block title %}Mi cuenta · {% endblock %}
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-3xl font-bold tracking-tight text-ink">Mi cuenta</h1>
+  <div class="mt-1 text-sm text-muted">{{ request.user|display_name }} · @{{ request.user.username }}</div>
+</div>
+<section class="card max-w-md">
+  <div class="card-header"><h2 class="text-sm font-semibold text-ink">Cambiar contraseña</h2></div>
+  <div class="p-5">
+    <form method="post" class="flex flex-col gap-4">
+      {% csrf_token %}
+      {% for f in form %}{% field f %}{% endfor %}
+      <div><button type="submit" class="btn-primary">Actualizar contraseña</button></div>
+    </form>
+  </div>
+</section>
+{% endblock %}
