@@ -1,1 +1,0 @@
-{% load studio_extras %}{% if values %}<span class="flex flex-col">{% for cur, v in values.items %}<span>{{ v|money:cur }}</span>{% endfor %}</span>{% else %}<span class="text-muted">$ 0</span>{% endif %}

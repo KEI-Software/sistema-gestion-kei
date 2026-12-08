@@ -1,5 +1,0 @@
-<div class="mb-4 flex w-fit flex-wrap gap-1 rounded-lg border border-line bg-surface p-1">
-  {% for key, label, href in tabs %}
-    <a href="{{ href }}" class="rounded-md px-3 py-1.5 text-xs font-medium transition {% if key == active %}bg-ice text-ink{% else %}text-muted hover:text-ink{% endif %}">{{ label }}</a>
-  {% endfor %}
-</div>

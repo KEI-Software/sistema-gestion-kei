@@ -1,6 +1,0 @@
-<label class="flex flex-col gap-1.5 {{ extra_class }}" for="{{ field.id_for_label }}">
-  <span class="text-xs font-medium uppercase tracking-wide text-muted">{{ field.label }}</span>
-  {{ field }}
-  {% if field.help_text %}<span class="text-xs text-muted">{{ field.help_text }}</span>{% endif %}
-  {% for error in field.errors %}<span class="text-xs text-danger">{{ error }}</span>{% endfor %}
-</label>
