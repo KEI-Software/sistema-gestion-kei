@@ -15,6 +15,13 @@ const nextConfig: NextConfig = {
     },
   },
   serverExternalPackages: ["@libsql/client"],
+  experimental: {
+    serverActions: {
+      // Adjuntos de proyectos (máx. 4 MB por archivo + margen del multipart).
+      // Vercel no acepta cuerpos de más de 4,5 MB en sus funciones.
+      bodySizeLimit: "4.4mb",
+    },
+  },
 };
 
 export default nextConfig;

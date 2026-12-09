@@ -367,6 +367,61 @@ export async function updatePayment(id: number, _: FormState, formData: FormData
   redirect(`/proyectos/${existing.projectId}`);
 }
 
+/**
+ * Plan de cuotas: crea N pagos pendientes ("Cuota 1 de N") con su monto y fecha estimada,
+ * repartidos en partes iguales entre los participantes elegidos.
+ */
+export async function createInstallments(projectId: number, _: FormState, formData: FormData): Promise<FormState> {
+  const me = await requireUser();
+  const project = await db.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).get();
+  if (!project) return { error: "El proyecto ya no existe" };
+
+  const count = Number(formData.get("count"));
+  if (!Number.isInteger(count) || count < 1 || count > 36) return { error: "La cantidad de cuotas tiene que ser entre 1 y 36" };
+
+  const rows: { amountCents: number; date: string }[] = [];
+  for (let i = 0; i < count; i++) {
+    const amountCents = parseMoneyToCents(String(formData.get(`amount_${i}`) ?? ""));
+    const date = String(formData.get(`date_${i}`) ?? "");
+    if (amountCents === null || amountCents <= 0) return { error: `Revisá el monto de la cuota ${i + 1}` };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: `Revisá la fecha de la cuota ${i + 1}` };
+    rows.push({ amountCents, date });
+  }
+
+  const splitIds = await validUserIds(formData.getAll("split").map(Number));
+  /** Partes iguales en centavos; lo que sobra va a los primeros. */
+  const shareOf = (total: number) => {
+    const base = Math.floor(total / splitIds.length);
+    let rest = total - base * splitIds.length;
+    return splitIds.map((userId) => {
+      const extra = rest > 0 ? 1 : 0;
+      rest -= extra;
+      return { userId, amountCents: base + extra };
+    });
+  };
+
+  await db.transaction(async (tx) => {
+    for (const [i, r] of rows.entries()) {
+      const [row] = await tx
+        .insert(payments)
+        .values({
+          projectId,
+          amountCents: r.amountCents,
+          date: r.date,
+          method: "transferencia",
+          status: "pendiente",
+          concept: `Cuota ${i + 1} de ${count}`,
+          createdById: me.id,
+        })
+        .returning({ id: payments.id });
+      const shares = splitIds.length ? shareOf(r.amountCents).filter((s) => s.amountCents > 0) : [];
+      if (shares.length) await tx.insert(paymentShares).values(shares.map((s) => ({ ...s, paymentId: row.id })));
+    }
+  });
+  revalidatePath("/", "layout");
+  return { ok: `Se crearon ${count} ${count === 1 ? "cuota" : "cuotas"}` };
+}
+
 /** Cambiar el estado de un proyecto desde el badge (StatusMenu). */
 export async function setProjectStatus(id: number, status: string) {
   await requireUser();

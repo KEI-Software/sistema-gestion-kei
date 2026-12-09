@@ -5,7 +5,7 @@ import { setProjectStatus } from "@/lib/actions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { getParticipantTotals, getProject, getSharesByPayment, listPayments, listProjectMembers, listUsers } from "@/lib/queries";
+import { getParticipantTotals, getProject, getSharesByPayment, listPayments, listProjectFiles, listProjectMembers, listUsers } from "@/lib/queries";
 import { addPayment, deleteProject } from "@/lib/actions";
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from "@/db/schema";
 import { formatDate, formatMoney, paymentMethodLabel, paymentStatusLabel, projectStatusLabel, projectStatusTone, todayISO } from "@/lib/format";
@@ -15,6 +15,9 @@ import { PaymentsTable } from "@/components/payments-table";
 import { PaymentSplitFields } from "@/components/payment-split-fields";
 import { ParticipantTotalsList } from "@/components/participant-totals";
 import { ProgressBar } from "@/components/money";
+import { ProjectFiles } from "@/components/project-files";
+import { InstallmentPlanner } from "@/components/installment-planner";
+import { createInstallments } from "@/lib/actions";
 import { Card, CardHeader, EmptyState, Field, Input, LinkButton, PageHeader, Select } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Proyecto" };
@@ -25,11 +28,12 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
   const row = Number.isInteger(id) ? await getProject(id) : undefined;
   if (!row) notFound();
   const { project: p, clientName, ownerName, paidCents, pendingCents } = row;
-  const [paymentRows, members, people, totals] = await Promise.all([
+  const [paymentRows, members, people, totals, files] = await Promise.all([
     listPayments({ projectId: id }),
     listProjectMembers(id),
     listUsers(),
     getParticipantTotals({ projectId: id }),
+    listProjectFiles(id),
   ]);
   const shares = await getSharesByPayment(paymentRows.map((r) => r.id));
   const balance = Math.max(p.budgetCents - paidCents, 0);
@@ -75,6 +79,15 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
 
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
+          <InstallmentPlanner
+            action={createInstallments.bind(null, id)}
+            currency={p.currency}
+            budgetCents={p.budgetCents}
+            alreadyPlannedCents={paidCents + pendingCents}
+            people={people}
+            memberIds={members.map((m) => m.id)}
+            startOpen={paymentRows.length === 0}
+          />
           <Card>
             <CardHeader title="Pagos" action={<ProgressBar value={paidCents} max={p.budgetCents} />} />
             {paymentRows.length === 0 ? (
@@ -87,6 +100,7 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
             <CardHeader title="Reparto por participante" />
             <ParticipantTotalsList rows={totals} />
           </Card>
+          <ProjectFiles projectId={id} files={files} />
           <Card className="p-5">
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
               <div>
