@@ -5,7 +5,7 @@ import { CURRENCIES, PAYMENT_STATUSES, type Currency, type PaymentStatus } from 
 import { formatMoney, paymentStatusLabel } from "@/lib/format";
 import { PaymentsTable } from "@/components/payments-table";
 import { ParticipantTotalsList } from "@/components/participant-totals";
-import { Card, CardHeader, EmptyState, FilterTabs, PageHeader } from "@/components/ui";
+import { Card, CardHeader, EmptyState, FilterTabs, LinkButton, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Pagos" };
 
@@ -34,6 +34,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/pagos">
     <>
       <PageHeader
         title="Pagos"
+        actions={<LinkButton href="/pagos/nuevo">+ Nuevo pago</LinkButton>}
         subtitle={
           <span className="flex flex-wrap gap-x-4 gap-y-1">
             {[...totals.entries()].map(([k, v]) => {

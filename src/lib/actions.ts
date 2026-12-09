@@ -228,32 +228,80 @@ const paymentSchema = z.object({
   concept: optional,
 });
 
-export async function addPayment(projectId: number, _: FormState, formData: FormData): Promise<FormState> {
-  const me = await requireUser();
+type ParsedPayment =
+  | { error: string }
+  | {
+      values: { amountCents: number; date: string; method: (typeof PAYMENT_METHODS)[number]; status: (typeof PAYMENT_STATUSES)[number]; concept: string | null };
+      shares: { userId: number; amountCents: number }[];
+    };
+
+/** Valida el pago y su reparto (share_<userId> = tildado, shareAmount_<userId> = monto). */
+async function parsePaymentForm(formData: FormData): Promise<ParsedPayment> {
   const parsed = paymentSchema.safeParse(fields(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
   const { amount, ...rest } = parsed.data;
 
-  // Reparto: share_<userId> = tildado, shareAmount_<userId> = monto de esa persona.
-  const allowed = new Set(await validUserIds([...formData.keys()].filter((k) => k.startsWith("share_")).map((k) => Number(k.slice(6)))));
+  const allowed = await validUserIds([...formData.keys()].filter((k) => k.startsWith("share_")).map((k) => Number(k.slice(6))));
   const shares: { userId: number; amountCents: number }[] = [];
   for (const userId of allowed) {
     const cents = parseMoneyToCents(String(formData.get(`shareAmount_${userId}`) ?? ""));
     if (cents === null || cents <= 0) return { error: "Revisá los montos del reparto: cada participante tildado necesita un monto mayor a 0" };
     shares.push({ userId, amountCents: cents });
   }
-  const assigned = shares.reduce((s, x) => s + x.amountCents, 0);
-  if (assigned > amount) return { error: "El reparto suma más que el monto del pago" };
+  if (shares.reduce((s, x) => s + x.amountCents, 0) > amount) return { error: "El reparto suma más que el monto del pago" };
 
+  return { values: { ...rest, amountCents: amount }, shares };
+}
+
+async function insertPayment(projectId: number, createdById: number, p: Exclude<ParsedPayment, { error: string }>) {
   await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(payments)
-      .values({ ...rest, amountCents: amount, projectId, createdById: me.id })
+      .values({ ...p.values, projectId, createdById })
       .returning({ id: payments.id });
-    if (shares.length) await tx.insert(paymentShares).values(shares.map((s) => ({ ...s, paymentId: row.id })));
+    if (p.shares.length) await tx.insert(paymentShares).values(p.shares.map((s) => ({ ...s, paymentId: row.id })));
   });
+}
+
+/** Registrar un pago desde la página del proyecto. */
+export async function addPayment(projectId: number, _: FormState, formData: FormData): Promise<FormState> {
+  const me = await requireUser();
+  const p = await parsePaymentForm(formData);
+  if ("error" in p) return { error: p.error };
+  await insertPayment(projectId, me.id, p);
   revalidatePath("/", "layout");
   return { ok: "Pago registrado" };
+}
+
+/** Registrar un pago desde la sección Pagos, eligiendo el proyecto. */
+export async function addPaymentWithProject(_: FormState, formData: FormData): Promise<FormState> {
+  const me = await requireUser();
+  const projectId = Number(formData.get("projectId"));
+  const project = Number.isInteger(projectId) && projectId > 0
+    ? await db.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).get()
+    : undefined;
+  if (!project) return { error: "Elegí un proyecto" };
+  const p = await parsePaymentForm(formData);
+  if ("error" in p) return { error: p.error };
+  await insertPayment(project.id, me.id, p);
+  revalidatePath("/", "layout");
+  redirect(`/proyectos/${project.id}`);
+}
+
+/** Editar un pago existente (datos y reparto). */
+export async function updatePayment(id: number, _: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const existing = await db.select({ projectId: payments.projectId }).from(payments).where(eq(payments.id, id)).get();
+  if (!existing) return { error: "El pago ya no existe" };
+  const p = await parsePaymentForm(formData);
+  if ("error" in p) return { error: p.error };
+  await db.transaction(async (tx) => {
+    await tx.update(payments).set(p.values).where(eq(payments.id, id));
+    await tx.delete(paymentShares).where(eq(paymentShares.paymentId, id));
+    if (p.shares.length) await tx.insert(paymentShares).values(p.shares.map((s) => ({ ...s, paymentId: id })));
+  });
+  revalidatePath("/", "layout");
+  redirect(`/proyectos/${existing.projectId}`);
 }
 
 export async function markPaymentCollected(id: number) {
