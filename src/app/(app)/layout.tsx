@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { logout } from "@/lib/actions";
 import { NavLinks } from "@/components/nav-links";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
@@ -19,18 +20,20 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </Link>
         <NavLinks />
         <div className="mt-auto hidden flex-col gap-1 border-t border-line pt-4 md:flex">
-          <Link href="/cuenta" className="rounded-lg px-3 py-2 text-sm hover:bg-surface">
+          <ThemeToggle />
+          <Link href="/cuenta" className="rounded-lg px-3 py-2 text-sm hover:bg-ice">
             <span className="block font-medium text-ink">{user.name}</span>
             <span className="text-xs text-muted">@{user.username} · Mi cuenta</span>
           </Link>
           <form action={logout}>
-            <button className="w-full rounded-lg px-3 py-2 text-left text-sm text-muted hover:bg-surface hover:text-ink">Cerrar sesión</button>
+            <button className="w-full rounded-lg px-3 py-2 text-left text-sm text-muted hover:bg-ice hover:text-ink">Cerrar sesión</button>
           </form>
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-4 py-6 md:px-10 md:py-8">
         <div className="mx-auto max-w-6xl">{children}</div>
-        <div className="mt-10 flex gap-4 border-t border-line pt-4 text-sm md:hidden">
+        <div className="mt-10 flex flex-wrap items-center gap-4 border-t border-line pt-4 text-sm md:hidden">
+          <ThemeToggle className="-ml-3" />
           <Link href="/cuenta" className="text-muted">{user.name} · Mi cuenta</Link>
           <form action={logout}><button className="text-muted">Cerrar sesión</button></form>
         </div>

@@ -1,10 +1,13 @@
 @import "tailwindcss";
 
 /*
- * Design system KEI Software — tema claro.
+ * Design system KEI Software — tema claro y oscuro.
  * Fuente: manual de marca (azul UI, azul marino, fondo claro, azul hielo)
  * Tipografías: Glacial Indifference (títulos) + Montserrat (cuerpo).
  */
+/* Modo oscuro: lo activa data-theme="dark" en <html> (ver src/lib/theme.ts). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme inline {
   --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-glacial), var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
@@ -43,6 +46,36 @@
   color-scheme: light;
   /* Provisorio: sin los archivos de Glacial Indifference, los títulos usan Montserrat. */
   --font-glacial: var(--font-montserrat);
+}
+
+/*
+ * Tema oscuro: mismos tokens, otros valores; los componentes no cambian.
+ * Se mantiene el azul de marca #3f7dff; el resto se lleva a una gama marino.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-brand: #3f7dff;
+  --color-brand-hover: #5a8fff;
+  --color-brand-strong: #8aaeff; /* enlaces sobre fondo oscuro */
+  --color-ink: #eef2ff; /* títulos y texto principal */
+  --color-ice: #1d2a57; /* hover, seleccionado, píldoras */
+
+  --color-canvas: #0a0f24;
+  --color-surface: #11183a;
+  --color-line: #222c57;
+  --color-line-strong: #34427c;
+
+  --color-body: #c8d0ea;
+  --color-muted: #96a1c4;
+  --color-faint: #6c789e;
+
+  --color-success: #3dd29b;
+  --color-warning: #f2a94e;
+  --color-danger: #ff6f86;
+  --color-info: #8aaeff;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 6px 20px -10px rgb(0 0 0 / 0.6);
 }
 
 body {
