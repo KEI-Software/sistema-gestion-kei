@@ -70,8 +70,9 @@ export async function login(_: FormState, formData: FormData): Promise<FormState
   const user = username ? await db.select().from(users).where(eq(users.username, username)).get() : undefined;
   // Comparamos siempre (aunque no exista el usuario) para no revelar cuáles existen por tiempos de respuesta.
   dummyHash ??= await bcrypt.hash("dummy-password", 12);
-  const ok = await bcrypt.compare(password, user?.passwordHash ?? dummyHash);
-  if (!user || !ok) return { error: "Usuario o contraseña incorrectos" };
+  // Un participante pendiente (passwordHash vacío) todavía no puede entrar: tiene que registrarse.
+  const ok = await bcrypt.compare(password, user?.passwordHash || dummyHash);
+  if (!user || !user.passwordHash || !ok) return { error: "Usuario o contraseña incorrectos" };
   await createSession(user.id);
   redirect("/");
 }
@@ -108,8 +109,16 @@ export async function register(_: RegisterState, formData: FormData): Promise<Re
 
   if (!sameSecret(code.trim(), expected)) return { error: "El código de acceso no es correcto", values };
 
-  const existing = await db.select({ id: users.id }).from(users).where(eq(users.username, username)).get();
-  if (existing) return { error: "Ese usuario ya existe, elegí otro", values };
+  const existing = await db.select({ id: users.id, passwordHash: users.passwordHash }).from(users).where(eq(users.username, username)).get();
+  if (existing && existing.passwordHash) return { error: "Ese usuario ya existe, elegí otro", values };
+
+  // Participante cargado de antemano (sin contraseña): al registrarse activa esa cuenta
+  // y se queda con los proyectos y pagos que ya tenía asignados.
+  if (existing) {
+    await db.update(users).set({ name, passwordHash: await bcrypt.hash(password, 12) }).where(eq(users.id, existing.id));
+    await createSession(existing.id);
+    redirect("/");
+  }
 
   const [row] = await db
     .insert(users)
@@ -174,7 +183,8 @@ export async function deleteClient(id: number) {
 // ---------- Proyectos ----------
 
 const projectSchema = z.object({
-  clientId: z.coerce.number().int().positive("Elegí un cliente"),
+  // Vacío cuando se crea un cliente nuevo junto con el proyecto (newClientName).
+  clientId: z.string().optional().transform((v) => (v ? Number(v) : null)),
   name: z.string().trim().min(1, "El nombre es obligatorio"),
   description: optional,
   status: z.enum(PROJECT_STATUSES),
@@ -192,10 +202,30 @@ export async function saveProject(id: number | null, _: FormState, formData: For
   await requireUser();
   const parsed = projectSchema.safeParse(fields(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
-  const { budget, ...rest } = parsed.data;
-  const values = { ...rest, budgetCents: budget };
+  const { budget, clientId, ...rest } = parsed.data;
+
+  // Cliente: uno existente o uno nuevo que se crea junto con el proyecto.
+  const newClient = clientSchema.pick({ name: true, contactName: true, email: true, phone: true }).safeParse({
+    name: String(formData.get("newClientName") ?? ""),
+    contactName: String(formData.get("newClientContact") ?? ""),
+    email: String(formData.get("newClientEmail") ?? ""),
+    phone: String(formData.get("newClientPhone") ?? ""),
+  });
+  const creatingClient = String(formData.get("newClientName") ?? "").trim() !== "";
+  if (creatingClient && !newClient.success) return { error: firstError(newClient.error) };
+  if (!creatingClient) {
+    const exists = clientId && Number.isInteger(clientId) ? await db.select({ id: clients.id }).from(clients).where(eq(clients.id, clientId)).get() : undefined;
+    if (!exists) return { error: "Elegí un cliente" };
+  }
+
   const memberIds = await validUserIds(formData.getAll("members").map(Number));
   const projectId = await db.transaction(async (tx) => {
+    let cid = clientId!;
+    if (creatingClient && newClient.success) {
+      const [c] = await tx.insert(clients).values(newClient.data).returning({ id: clients.id });
+      cid = c.id;
+    }
+    const values = { ...rest, clientId: cid, budgetCents: budget };
     let pid = id;
     if (pid) {
       await tx.update(projects).set(values).where(eq(projects.id, pid));
@@ -335,6 +365,22 @@ export async function updatePayment(id: number, _: FormState, formData: FormData
   });
   revalidatePath("/", "layout");
   redirect(`/proyectos/${existing.projectId}`);
+}
+
+/** Cambiar el estado de un proyecto desde el badge (StatusMenu). */
+export async function setProjectStatus(id: number, status: string) {
+  await requireUser();
+  const s = z.enum(PROJECT_STATUSES).parse(status);
+  await db.update(projects).set({ status: s }).where(eq(projects.id, id));
+  revalidatePath("/", "layout");
+}
+
+/** Cambiar el estado de un pago (cobrado / pendiente) desde el badge. */
+export async function setPaymentStatus(id: number, status: string) {
+  await requireUser();
+  const s = z.enum(PAYMENT_STATUSES).parse(status);
+  await db.update(payments).set({ status: s }).where(eq(payments.id, id));
+  revalidatePath("/", "layout");
 }
 
 export async function markPaymentCollected(id: number) {

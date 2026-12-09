@@ -29,7 +29,11 @@ export async function getClient(id: number) {
 }
 
 export async function listUsers() {
-  return db.select({ id: users.id, name: users.name }).from(users).orderBy(asc(users.id));
+  // pending: participante cargado de antemano que todavía no se registró (sin contraseña).
+  return db
+    .select({ id: users.id, name: users.name, pending: sql<boolean>`${users.passwordHash} = ''` })
+    .from(users)
+    .orderBy(asc(users.id));
 }
 
 export async function listProjects(filters: { status?: ProjectStatus; clientId?: number } = {}) {
