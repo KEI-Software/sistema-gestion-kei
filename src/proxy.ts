@@ -7,6 +7,12 @@ export async function proxy(request: NextRequest) {
   const uid = await verifySession(request.cookies.get(SESSION_COOKIE)?.value);
 
   if (pathname === "/login" || pathname === "/registro") {
+    // Sesión de un usuario que ya no existe: se borra la cookie y se muestra el login.
+    if (request.nextUrl.searchParams.has("expirada")) {
+      const res = NextResponse.next();
+      res.cookies.delete(SESSION_COOKIE);
+      return res;
+    }
     return uid ? NextResponse.redirect(new URL("/", request.url)) : NextResponse.next();
   }
   if (!uid) {
