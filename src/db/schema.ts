@@ -126,6 +126,29 @@ export const paymentShares = sqliteTable(
   (t) => [uniqueIndex("payment_shares_payment_user_idx").on(t.paymentId, t.userId), index("payment_shares_user_idx").on(t.userId)],
 );
 
+/** Archivos adjuntos de un proyecto (presupuesto, contrato, etc.), guardados en Vercel Blob privado. */
+export const PROJECT_FILE_KINDS = ["presupuesto", "contrato", "otro"] as const;
+export type ProjectFileKind = (typeof PROJECT_FILE_KINDS)[number];
+
+export const projectFiles = sqliteTable(
+  "project_files",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    projectId: integer("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: PROJECT_FILE_KINDS }).notNull().default("presupuesto"),
+    // Ruta dentro del store de Blob (privado): no es una URL pública.
+    pathname: text("pathname").notNull(),
+    fileName: text("file_name").notNull(),
+    contentType: text("content_type").notNull(),
+    size: integer("size").notNull(),
+    uploadedById: integer("uploaded_by_id").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [index("project_files_project_idx").on(t.projectId)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Client = typeof clients.$inferSelect;
 export type Project = typeof projects.$inferSelect;

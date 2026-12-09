@@ -10,7 +10,7 @@ export function ParticipantTotalsList({ rows }: { rows: ParticipantTotals[] }) {
       {rows.map((r) => (
         <tr key={`${r.userId}-${r.currency}`}>
           <Td className="font-medium text-ink">{r.userName}</Td>
-          <Td className="text-ink0">{r.currency}</Td>
+          <Td className="text-muted">{r.currency}</Td>
           <Td className="tabular-nums text-success">{formatMoney(r.cobrado, r.currency)}</Td>
           <Td className="tabular-nums text-warning">{r.pendiente ? formatMoney(r.pendiente, r.currency) : <span className="text-faint">—</span>}</Td>
         </tr>

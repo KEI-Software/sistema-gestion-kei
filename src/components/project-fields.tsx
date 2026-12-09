@@ -1,5 +1,6 @@
 import { CURRENCIES, PROJECT_STATUSES, type Project } from "@/db/schema";
 import { centsToInput, projectStatusLabel } from "@/lib/format";
+import { ClientPicker } from "./client-picker";
 import { Field, Input, Select, Textarea } from "./ui";
 
 export function ProjectFields({
@@ -12,7 +13,7 @@ export function ProjectFields({
 }: {
   project?: Project;
   clients: { id: number; name: string }[];
-  users: { id: number; name: string }[];
+  users: { id: number; name: string; pending?: boolean | number }[];
   defaultClientId?: number;
   defaultOwnerId?: number;
   /** Participantes tildados. En un proyecto nuevo, por defecto todos. */
@@ -25,12 +26,7 @@ export function ProjectFields({
         <Input name="name" required defaultValue={project?.name} placeholder="Ej: Landing page + tienda online" />
       </Field>
       <Field label="Cliente *">
-        <Select
-          name="clientId"
-          required
-          defaultValue={project?.clientId ?? defaultClientId ?? ""}
-          options={[{ value: "", label: "Elegí un cliente…" }, ...clients.map((c) => ({ value: c.id, label: c.name }))]}
-        />
+        <ClientPicker clients={clients} defaultClientId={project?.clientId ?? defaultClientId} />
       </Field>
       <Field label="Responsable">
         <Select
@@ -49,10 +45,11 @@ export function ProjectFields({
             >
               <input type="checkbox" name="members" value={u.id} defaultChecked={members.includes(u.id)} className="h-3.5 w-3.5 accent-[var(--color-brand)]" />
               {u.name}
+              {!!u.pending && <span className="text-[11px] text-muted">(pendiente)</span>}
             </label>
           ))}
         </div>
-        <span className="text-xs text-ink0">Quienes trabajan en el proyecto. Al registrar un pago aparecen tildados para repartirlo.</span>
+        <span className="text-xs text-muted">Quienes trabajan en el proyecto. Al registrar un pago aparecen tildados para repartirlo.</span>
       </fieldset>
       <Field label="Estado">
         <Select

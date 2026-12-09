@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
-import { db, clients, payments, projects, users, projectMembers, paymentShares, type Currency, type PaymentMethod, type PaymentStatus, type ProjectStatus } from "@/db";
+import { db, clients, payments, projects, users, projectMembers, paymentShares, projectFiles, type Currency, type PaymentMethod, type PaymentStatus, type ProjectStatus } from "@/db";
 
 const paidSum = sql<number>`coalesce((select sum(${payments.amountCents}) from ${payments} where ${payments.projectId} = ${projects.id} and ${payments.status} = 'cobrado'), 0)`;
 const pendingSum = sql<number>`coalesce((select sum(${payments.amountCents}) from ${payments} where ${payments.projectId} = ${projects.id} and ${payments.status} = 'pendiente'), 0)`;
@@ -29,7 +29,11 @@ export async function getClient(id: number) {
 }
 
 export async function listUsers() {
-  return db.select({ id: users.id, name: users.name }).from(users).orderBy(asc(users.id));
+  // pending: participante cargado de antemano que todavía no se registró (sin contraseña).
+  return db
+    .select({ id: users.id, name: users.name, pending: sql<boolean>`${users.passwordHash} = ''` })
+    .from(users)
+    .orderBy(asc(users.id));
 }
 
 export async function listProjects(filters: { status?: ProjectStatus; clientId?: number } = {}) {
@@ -277,4 +281,22 @@ export async function listProjectOptionsForPayment() {
     );
   const members = await db.select({ projectId: projectMembers.projectId, userId: projectMembers.userId }).from(projectMembers);
   return rows.map((r) => ({ ...r, memberIds: members.filter((m) => m.projectId === r.id).map((m) => m.userId) }));
+}
+
+/** Adjuntos de un proyecto, del más nuevo al más viejo. */
+export async function listProjectFiles(projectId: number) {
+  return db
+    .select({
+      id: projectFiles.id,
+      kind: projectFiles.kind,
+      fileName: projectFiles.fileName,
+      contentType: projectFiles.contentType,
+      size: projectFiles.size,
+      createdAt: projectFiles.createdAt,
+      uploadedByName: users.name,
+    })
+    .from(projectFiles)
+    .leftJoin(users, eq(users.id, projectFiles.uploadedById))
+    .where(eq(projectFiles.projectId, projectId))
+    .orderBy(desc(projectFiles.id));
 }

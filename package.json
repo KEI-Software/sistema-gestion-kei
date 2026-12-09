@@ -10,10 +10,12 @@
     "setup": "tsx scripts/setup-env.ts",
     "db:push": "tsx --env-file-if-exists=.env.local node_modules/drizzle-kit/bin.cjs push",
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
+    "participant:add": "tsx --env-file-if-exists=.env.local scripts/add-participant.ts",
     "db:studio": "tsx --env-file-if-exists=.env.local node_modules/drizzle-kit/bin.cjs studio"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
+    "@vercel/blob": "^2.9.0",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
     "jose": "^6.3.0",

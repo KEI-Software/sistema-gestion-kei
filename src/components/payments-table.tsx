@@ -1,10 +1,11 @@
 import Link from "next/link";
-import type { Currency, PaymentMethod, PaymentStatus } from "@/db/schema";
-import { deletePayment, markPaymentCollected } from "@/lib/actions";
+import { PAYMENT_STATUSES, type Currency, type PaymentMethod, type PaymentStatus } from "@/db/schema";
+import { deletePayment, setPaymentStatus } from "@/lib/actions";
 import { formatDate, formatMoney, paymentMethodLabel, paymentStatusLabel, paymentStatusTone, todayISO } from "@/lib/format";
 import type { ShareRow } from "@/lib/queries";
 import { ConfirmAction } from "./confirm-action";
-import { Badge, Table, Td } from "./ui";
+import { StatusMenu } from "./status-menu";
+import { Table, Td } from "./ui";
 
 export type PaymentRow = {
   id: number;
@@ -38,18 +39,15 @@ export function PaymentsTable({ rows, shares, showProject = true }: { rows: Paym
           )}
           <Td className="text-body">{p.concept ?? <span className="text-faint">—</span>}</Td>
           <Td className="whitespace-nowrap text-muted">{paymentMethodLabel[p.method]}</Td>
-          <Td><Badge tone={paymentStatusTone[p.status]}>{paymentStatusLabel[p.status]}</Badge></Td>
+          <Td>
+            <StatusMenu value={p.status} options={PAYMENT_STATUSES} labels={paymentStatusLabel} tones={paymentStatusTone} onChange={setPaymentStatus.bind(null, p.id)} label="Estado del pago" />
+          </Td>
           <Td className="whitespace-nowrap text-right font-medium tabular-nums text-ink">{formatMoney(p.amountCents, p.currency)}</Td>
           <Td className="text-xs">
             <SplitCell shares={shares.get(p.id) ?? []} total={p.amountCents} currency={p.currency} createdBy={p.createdByName} />
           </Td>
           <Td>
             <div className="flex justify-end gap-1">
-              {p.status === "pendiente" && (
-                <ConfirmAction action={markPaymentCollected.bind(null, p.id)} variant="ghost" className="!px-2 !py-1 text-xs text-success">
-                  Marcar cobrado
-                </ConfirmAction>
-              )}
               <Link href={`/pagos/${p.id}/editar`} className="rounded-full px-2 py-1 text-xs font-medium text-muted transition hover:bg-ice hover:text-ink">
                 Editar
               </Link>

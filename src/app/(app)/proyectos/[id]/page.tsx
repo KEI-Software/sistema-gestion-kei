@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import { PROJECT_STATUSES } from "@/db/schema";
+import { StatusMenu } from "@/components/status-menu";
+import { setProjectStatus } from "@/lib/actions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { getParticipantTotals, getProject, getSharesByPayment, listPayments, listProjectMembers, listUsers } from "@/lib/queries";
+import { getParticipantTotals, getProject, getSharesByPayment, listPayments, listProjectFiles, listProjectMembers, listUsers } from "@/lib/queries";
 import { addPayment, deleteProject } from "@/lib/actions";
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from "@/db/schema";
 import { formatDate, formatMoney, paymentMethodLabel, paymentStatusLabel, projectStatusLabel, projectStatusTone, todayISO } from "@/lib/format";
@@ -12,7 +15,10 @@ import { PaymentsTable } from "@/components/payments-table";
 import { PaymentSplitFields } from "@/components/payment-split-fields";
 import { ParticipantTotalsList } from "@/components/participant-totals";
 import { ProgressBar } from "@/components/money";
-import { Badge, Card, CardHeader, EmptyState, Field, Input, LinkButton, PageHeader, Select } from "@/components/ui";
+import { ProjectFiles } from "@/components/project-files";
+import { InstallmentPlanner } from "@/components/installment-planner";
+import { createInstallments } from "@/lib/actions";
+import { Card, CardHeader, EmptyState, Field, Input, LinkButton, PageHeader, Select } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Proyecto" };
 
@@ -22,11 +28,12 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
   const row = Number.isInteger(id) ? await getProject(id) : undefined;
   if (!row) notFound();
   const { project: p, clientName, ownerName, paidCents, pendingCents } = row;
-  const [paymentRows, members, people, totals] = await Promise.all([
+  const [paymentRows, members, people, totals, files] = await Promise.all([
     listPayments({ projectId: id }),
     listProjectMembers(id),
     listUsers(),
     getParticipantTotals({ projectId: id }),
+    listProjectFiles(id),
   ]);
   const shares = await getSharesByPayment(paymentRows.map((r) => r.id));
   const balance = Math.max(p.budgetCents - paidCents, 0);
@@ -45,7 +52,7 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
         back={{ href: "/proyectos", label: "Proyectos" }}
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
-            <Badge tone={projectStatusTone[p.status]}>{projectStatusLabel[p.status]}</Badge>
+            <StatusMenu value={p.status} options={PROJECT_STATUSES} labels={projectStatusLabel} tones={projectStatusTone} onChange={setProjectStatus.bind(null, p.id)} label="Estado del proyecto" />
             <Link href={`/clientes/${p.clientId}`} className="hover:underline">{clientName}</Link>
             {ownerName && <span>· Responsable: {ownerName}</span>}
             {members.length > 0 && <span>· Participan: {members.map((m) => m.name).join(", ")}</span>}
@@ -72,6 +79,15 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
 
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
+          <InstallmentPlanner
+            action={createInstallments.bind(null, id)}
+            currency={p.currency}
+            budgetCents={p.budgetCents}
+            alreadyPlannedCents={paidCents + pendingCents}
+            people={people}
+            memberIds={members.map((m) => m.id)}
+            startOpen={paymentRows.length === 0}
+          />
           <Card>
             <CardHeader title="Pagos" action={<ProgressBar value={paidCents} max={p.budgetCents} />} />
             {paymentRows.length === 0 ? (
@@ -84,6 +100,7 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
             <CardHeader title="Reparto por participante" />
             <ParticipantTotalsList rows={totals} />
           </Card>
+          <ProjectFiles projectId={id} files={files} />
           <Card className="p-5">
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
               <div>
@@ -106,7 +123,7 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
           <CardHeader title={`Registrar pago (${p.currency})`} />
           <div className="p-5">
             <ActionForm action={addPayment.bind(null, id)} submitLabel="Registrar pago" resetOnSuccess>
-              {balance > 0 && <p className="-mb-2 text-xs text-ink0">Saldo del proyecto: {formatMoney(balance, p.currency)}</p>}
+              {balance > 0 && <p className="-mb-2 text-xs text-muted">Saldo del proyecto: {formatMoney(balance, p.currency)}</p>}
               <PaymentSplitFields people={people} defaultIds={members.map((m) => m.id)} currency={p.currency} />
               <Field label="Fecha *">
                 <Input name="date" type="date" required defaultValue={todayISO()} />
