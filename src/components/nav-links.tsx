@@ -21,7 +21,7 @@ export function NavLinks() {
             key={l.href}
             href={l.href}
             className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
-              active ? "bg-ice text-ink" : "text-muted hover:bg-surface hover:text-ink"
+              active ? "bg-ice text-ink" : "text-muted hover:bg-ice hover:text-ink"
             }`}
           >
             <span className={`w-4 text-center ${active ? "text-brand" : "text-faint"}`}>{l.icon}</span>

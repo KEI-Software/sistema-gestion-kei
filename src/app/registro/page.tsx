@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { RegisterForm } from "./register-form";
 
 export const metadata: Metadata = { title: "Crear cuenta" };
 
 export default function RegisterPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[radial-gradient(ellipse_at_top,rgba(63,125,255,0.14),transparent_60%)] px-4 py-10">
+    <main className="relative flex min-h-screen items-center justify-center bg-[radial-gradient(ellipse_at_top,rgba(63,125,255,0.14),transparent_60%)] px-4 py-10">
+      <ThemeToggle className="absolute right-4 top-4" />
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           <Image src="/brand/isotipo.png" alt="KEI Software" width={199} height={290} priority className="mx-auto mb-4 h-16 w-auto" />
