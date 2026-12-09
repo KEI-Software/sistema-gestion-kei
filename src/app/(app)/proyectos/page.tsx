@@ -7,7 +7,6 @@ import { listProjects } from "@/lib/queries";
 import { PROJECT_STATUSES, type ProjectStatus } from "@/db/schema";
 import { formatDate, formatMoney, projectStatusLabel, projectStatusTone } from "@/lib/format";
 import { Card, EmptyState, FilterTabs, LinkButton, PageHeader, Table, Td } from "@/components/ui";
-import { ProgressBar } from "@/components/money";
 
 export const metadata: Metadata = { title: "Proyectos" };
 
@@ -30,7 +29,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/proyect
             <LinkButton href="/proyectos/nuevo">Crear proyecto</LinkButton>
           </EmptyState>
         ) : (
-          <Table head={["Proyecto", "Cliente", "Estado", "Responsable", "Cobrado / Total", "Avance", "Entrega"]}>
+          <Table head={["Proyecto", "Cliente", "Estado", "Responsable", "Cobrado / Total", "Entrega"]}>
             {rows.map((p) => (
               <tr key={p.id} className="hover:bg-surface">
                 <Td><Link href={`/proyectos/${p.id}`} className="font-medium text-ink hover:underline">{p.name}</Link></Td>
@@ -40,7 +39,6 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/proyect
                 <Td className="whitespace-nowrap tabular-nums text-body">
                   {formatMoney(p.paidCents, p.currency)} <span className="text-muted">/ {formatMoney(p.budgetCents, p.currency)}</span>
                 </Td>
-                <Td><ProgressBar value={p.paidCents} max={p.budgetCents} /></Td>
                 <Td className="whitespace-nowrap text-muted">{formatDate(p.dueDate)}</Td>
               </tr>
             ))}
