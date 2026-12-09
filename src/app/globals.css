@@ -41,6 +41,8 @@
 
 :root {
   color-scheme: light;
+  /* Provisorio: sin los archivos de Glacial Indifference, los títulos usan Montserrat. */
+  --font-glacial: var(--font-montserrat);
 }
 
 body {
