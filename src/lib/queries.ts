@@ -80,7 +80,7 @@ export async function listPayments(filters: { projectId?: number; status?: Payme
   const where: SQL[] = [];
   if (filters.projectId) where.push(eq(payments.projectId, filters.projectId));
   if (filters.status) where.push(eq(payments.status, filters.status));
-  if (filters.currency) where.push(sql`${shareCurrency} = ${filters.currency}`);
+  if (filters.currency) where.push(eq(projects.currency, filters.currency));
   return db
     .select({
       id: payments.id,
@@ -205,7 +205,7 @@ export type ParticipantTotals = { userId: number; userName: string; currency: Cu
 export async function getParticipantTotals(filters: { projectId?: number; currency?: Currency; status?: PaymentStatus } = {}) {
   const where: SQL[] = [];
   if (filters.projectId) where.push(eq(payments.projectId, filters.projectId));
-  if (filters.currency) where.push(eq(projects.currency, filters.currency));
+  if (filters.currency) where.push(sql`${shareCurrency} = ${filters.currency}`);
   if (filters.status) where.push(eq(payments.status, filters.status));
   const rows = await db
     .select({

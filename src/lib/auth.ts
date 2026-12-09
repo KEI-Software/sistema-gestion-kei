@@ -38,6 +38,11 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 /** Usuario logueado; si no hay sesión válida redirige a /login. Usar en páginas y acciones. */
 export async function requireUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) {
+    // Cookie válida pero el usuario ya no existe (o se borró): el proxy la elimina al ver ?expirada,
+    // así no queda un bucle /login → / → /login.
+    const hasCookie = !!(await cookies()).get(SESSION_COOKIE)?.value;
+    redirect(hasCookie ? "/login?expirada=1" : "/login");
+  }
   return user;
 }
