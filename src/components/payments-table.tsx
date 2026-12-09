@@ -65,18 +65,25 @@ export function PaymentsTable({ rows, shares, showProject = true }: { rows: Paym
 }
 
 function SplitCell({ shares, total, currency, createdBy }: { shares: ShareRow[]; total: number; currency: Currency; createdBy: string | null }) {
-  const assigned = shares.reduce((s, x) => s + x.amountCents, 0);
+  // Solo las partes en la moneda del pago cuentan para "sin repartir".
+  const assigned = shares.filter((x) => !x.currency || x.currency === currency).reduce((s, x) => s + x.amountCents, 0);
   return (
-    <div className="flex min-w-36 flex-col gap-0.5" title={createdBy ? `Cargado por ${createdBy}` : undefined}>
+    <div className="flex min-w-40 flex-col gap-1" title={createdBy ? `Cargado por ${createdBy}` : undefined}>
       {shares.length === 0 ? (
         <span className="text-faint">Sin repartir</span>
       ) : (
-        shares.map((s) => (
-          <span key={s.userId} className="flex justify-between gap-3 whitespace-nowrap">
-            <span className="text-muted">{s.userName}</span>
-            <span className="tabular-nums text-ink">{formatMoney(s.amountCents, currency)}</span>
-          </span>
-        ))
+        shares.map((s) => {
+          const extra = [s.date ? formatDate(s.date) : null, s.method ? paymentMethodLabel[s.method] : null].filter(Boolean).join(" · ");
+          return (
+            <span key={s.userId} className="flex flex-col">
+              <span className="flex justify-between gap-3 whitespace-nowrap">
+                <span className="text-muted">{s.userName}</span>
+                <span className="tabular-nums text-ink">{formatMoney(s.amountCents, s.currency ?? currency)}</span>
+              </span>
+              {extra && <span className="text-[11px] text-faint">{extra}</span>}
+            </span>
+          );
+        })
       )}
       {shares.length > 0 && assigned < total && (
         <span className="flex justify-between gap-3 whitespace-nowrap text-warning">

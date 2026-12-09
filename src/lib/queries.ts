@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
-import { db, clients, payments, projects, users, projectMembers, paymentShares, type Currency, type PaymentStatus, type ProjectStatus } from "@/db";
+import { db, clients, payments, projects, users, projectMembers, paymentShares, type Currency, type PaymentMethod, type PaymentStatus, type ProjectStatus } from "@/db";
 
 const paidSum = sql<number>`coalesce((select sum(${payments.amountCents}) from ${payments} where ${payments.projectId} = ${projects.id} and ${payments.status} = 'cobrado'), 0)`;
 const pendingSum = sql<number>`coalesce((select sum(${payments.amountCents}) from ${payments} where ${payments.projectId} = ${projects.id} and ${payments.status} = 'pendiente'), 0)`;
@@ -80,7 +80,7 @@ export async function listPayments(filters: { projectId?: number; status?: Payme
   const where: SQL[] = [];
   if (filters.projectId) where.push(eq(payments.projectId, filters.projectId));
   if (filters.status) where.push(eq(payments.status, filters.status));
-  if (filters.currency) where.push(eq(projects.currency, filters.currency));
+  if (filters.currency) where.push(sql`${shareCurrency} = ${filters.currency}`);
   return db
     .select({
       id: payments.id,
@@ -119,8 +119,8 @@ export async function getDashboard(monthPrefix: string) {
     .select({ currency: projects.currency, total: sql<number>`sum(${payments.amountCents})` })
     .from(payments)
     .innerJoin(projects, eq(projects.id, payments.projectId))
-    .where(and(eq(payments.status, "cobrado"), sql`${payments.date} like ${monthPrefix + "%"}`))
-    .groupBy(projects.currency);
+    .where(and(eq(payments.status, "cobrado"), sql`${shareDate} like ${monthPrefix + "%"}`))
+    .groupBy(shareCurrency);
 
   // Saldo por cobrar de proyectos activos/terminados: presupuesto - cobrado
   const balanceRows = await db
@@ -162,14 +162,35 @@ export async function listProjectMembers(projectId: number) {
     .orderBy(asc(users.id));
 }
 
-export type ShareRow = { paymentId: number; userId: number; userName: string; amountCents: number };
+/** currency/date/method en null = igual que el pago. */
+export type ShareRow = {
+  paymentId: number;
+  userId: number;
+  userName: string;
+  amountCents: number;
+  currency: Currency | null;
+  date: string | null;
+  method: PaymentMethod | null;
+};
+
+// Moneda y fecha efectivas de cada parte (la del pago si no se cargó otra).
+const shareCurrency = sql<Currency>`coalesce(${paymentShares.currency}, ${projects.currency})`;
+const shareDate = sql<string>`coalesce(${paymentShares.date}, ${payments.date})`;
 
 /** Reparto de varios pagos, agrupado por id de pago. */
 export async function getSharesByPayment(paymentIds: number[]) {
   const map = new Map<number, ShareRow[]>();
   if (!paymentIds.length) return map;
   const rows = await db
-    .select({ paymentId: paymentShares.paymentId, userId: paymentShares.userId, userName: users.name, amountCents: paymentShares.amountCents })
+    .select({
+      paymentId: paymentShares.paymentId,
+      userId: paymentShares.userId,
+      userName: users.name,
+      amountCents: paymentShares.amountCents,
+      currency: paymentShares.currency,
+      date: paymentShares.date,
+      method: paymentShares.method,
+    })
     .from(paymentShares)
     .innerJoin(users, eq(users.id, paymentShares.userId))
     .where(inArray(paymentShares.paymentId, paymentIds))
@@ -190,7 +211,7 @@ export async function getParticipantTotals(filters: { projectId?: number; curren
     .select({
       userId: users.id,
       userName: users.name,
-      currency: projects.currency,
+      currency: shareCurrency,
       cobrado: sql<number>`coalesce(sum(case when ${payments.status} = 'cobrado' then ${paymentShares.amountCents} end), 0)`,
       pendiente: sql<number>`coalesce(sum(case when ${payments.status} = 'pendiente' then ${paymentShares.amountCents} end), 0)`,
     })
@@ -199,15 +220,15 @@ export async function getParticipantTotals(filters: { projectId?: number; curren
     .innerJoin(projects, eq(projects.id, payments.projectId))
     .innerJoin(users, eq(users.id, paymentShares.userId))
     .where(where.length ? and(...where) : undefined)
-    .groupBy(users.id, projects.currency)
-    .orderBy(asc(users.id), asc(projects.currency));
+    .groupBy(users.id, shareCurrency)
+    .orderBy(asc(users.id), shareCurrency);
   return rows.map((r) => ({ ...r, cobrado: Number(r.cobrado), pendiente: Number(r.pendiente) })) as ParticipantTotals[];
 }
 
 /** Lo que cobró un usuario en un mes (YYYY-MM), por moneda. */
 export async function getMyCollectedInMonth(userId: number, monthPrefix: string) {
   const rows = await db
-    .select({ currency: projects.currency, total: sql<number>`sum(${paymentShares.amountCents})` })
+    .select({ currency: shareCurrency, total: sql<number>`sum(${paymentShares.amountCents})` })
     .from(paymentShares)
     .innerJoin(payments, eq(payments.id, paymentShares.paymentId))
     .innerJoin(projects, eq(projects.id, payments.projectId))
@@ -232,7 +253,13 @@ export async function getPaymentForEdit(id: number) {
     .get();
   if (!row) return undefined;
   const shares = await db
-    .select({ userId: paymentShares.userId, amountCents: paymentShares.amountCents })
+    .select({
+      userId: paymentShares.userId,
+      amountCents: paymentShares.amountCents,
+      currency: paymentShares.currency,
+      date: paymentShares.date,
+      method: paymentShares.method,
+    })
     .from(paymentShares)
     .where(eq(paymentShares.paymentId, id));
   return { ...row, shares };

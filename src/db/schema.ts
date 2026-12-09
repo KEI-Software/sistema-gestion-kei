@@ -118,6 +118,10 @@ export const paymentShares = sqliteTable(
       .notNull()
       .references(() => users.id),
     amountCents: integer("amount_cents").notNull(),
+    // Cómo se le pagó a esta persona. null = igual que el pago (moneda del proyecto, fecha y medio del pago).
+    currency: text("currency", { enum: CURRENCIES }),
+    date: text("date"),
+    method: text("method", { enum: PAYMENT_METHODS }),
   },
   (t) => [uniqueIndex("payment_shares_payment_user_idx").on(t.paymentId, t.userId), index("payment_shares_user_idx").on(t.userId)],
 );
