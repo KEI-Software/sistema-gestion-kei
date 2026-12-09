@@ -119,8 +119,8 @@ export async function getDashboard(monthPrefix: string) {
     .select({ currency: projects.currency, total: sql<number>`sum(${payments.amountCents})` })
     .from(payments)
     .innerJoin(projects, eq(projects.id, payments.projectId))
-    .where(and(eq(payments.status, "cobrado"), sql`${shareDate} like ${monthPrefix + "%"}`))
-    .groupBy(shareCurrency);
+    .where(and(eq(payments.status, "cobrado"), sql`${payments.date} like ${monthPrefix + "%"}`))
+    .groupBy(projects.currency);
 
   // Saldo por cobrar de proyectos activos/terminados: presupuesto - cobrado
   const balanceRows = await db
@@ -232,8 +232,8 @@ export async function getMyCollectedInMonth(userId: number, monthPrefix: string)
     .from(paymentShares)
     .innerJoin(payments, eq(payments.id, paymentShares.paymentId))
     .innerJoin(projects, eq(projects.id, payments.projectId))
-    .where(and(eq(paymentShares.userId, userId), eq(payments.status, "cobrado"), sql`${payments.date} like ${monthPrefix + "%"}`))
-    .groupBy(projects.currency);
+    .where(and(eq(paymentShares.userId, userId), eq(payments.status, "cobrado"), sql`${shareDate} like ${monthPrefix + "%"}`))
+    .groupBy(shareCurrency);
   return Object.fromEntries(rows.map((r) => [r.currency, Number(r.total)])) as MoneyByCurrency;
 }
 
