@@ -1,6 +1,6 @@
 import "server-only";
-import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
-import { db, clients, payments, projects, users, type Currency, type PaymentStatus, type ProjectStatus } from "@/db";
+import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { db, clients, payments, projects, users, projectMembers, paymentShares, type Currency, type PaymentStatus, type ProjectStatus } from "@/db";
 
 const paidSum = sql<number>`coalesce((select sum(${payments.amountCents}) from ${payments} where ${payments.projectId} = ${projects.id} and ${payments.status} = 'cobrado'), 0)`;
 const pendingSum = sql<number>`coalesce((select sum(${payments.amountCents}) from ${payments} where ${payments.projectId} = ${projects.id} and ${payments.status} = 'pendiente'), 0)`;
@@ -144,4 +144,74 @@ export async function getDashboard(monthPrefix: string) {
     recent,
     active,
   };
+}
+
+// ---------- Participantes y reparto ----------
+
+export async function getProjectMemberIds(projectId: number) {
+  const rows = await db.select({ userId: projectMembers.userId }).from(projectMembers).where(eq(projectMembers.projectId, projectId));
+  return rows.map((r) => r.userId);
+}
+
+export async function listProjectMembers(projectId: number) {
+  return db
+    .select({ id: users.id, name: users.name })
+    .from(projectMembers)
+    .innerJoin(users, eq(users.id, projectMembers.userId))
+    .where(eq(projectMembers.projectId, projectId))
+    .orderBy(asc(users.id));
+}
+
+export type ShareRow = { paymentId: number; userId: number; userName: string; amountCents: number };
+
+/** Reparto de varios pagos, agrupado por id de pago. */
+export async function getSharesByPayment(paymentIds: number[]) {
+  const map = new Map<number, ShareRow[]>();
+  if (!paymentIds.length) return map;
+  const rows = await db
+    .select({ paymentId: paymentShares.paymentId, userId: paymentShares.userId, userName: users.name, amountCents: paymentShares.amountCents })
+    .from(paymentShares)
+    .innerJoin(users, eq(users.id, paymentShares.userId))
+    .where(inArray(paymentShares.paymentId, paymentIds))
+    .orderBy(asc(users.id));
+  for (const r of rows) map.set(r.paymentId, [...(map.get(r.paymentId) ?? []), r]);
+  return map;
+}
+
+export type ParticipantTotals = { userId: number; userName: string; currency: Currency; cobrado: number; pendiente: number };
+
+/** Cuánto le tocó a cada participante (cobrado y pendiente), por moneda. */
+export async function getParticipantTotals(filters: { projectId?: number; currency?: Currency; status?: PaymentStatus } = {}) {
+  const where: SQL[] = [];
+  if (filters.projectId) where.push(eq(payments.projectId, filters.projectId));
+  if (filters.currency) where.push(eq(projects.currency, filters.currency));
+  if (filters.status) where.push(eq(payments.status, filters.status));
+  const rows = await db
+    .select({
+      userId: users.id,
+      userName: users.name,
+      currency: projects.currency,
+      cobrado: sql<number>`coalesce(sum(case when ${payments.status} = 'cobrado' then ${paymentShares.amountCents} end), 0)`,
+      pendiente: sql<number>`coalesce(sum(case when ${payments.status} = 'pendiente' then ${paymentShares.amountCents} end), 0)`,
+    })
+    .from(paymentShares)
+    .innerJoin(payments, eq(payments.id, paymentShares.paymentId))
+    .innerJoin(projects, eq(projects.id, payments.projectId))
+    .innerJoin(users, eq(users.id, paymentShares.userId))
+    .where(where.length ? and(...where) : undefined)
+    .groupBy(users.id, projects.currency)
+    .orderBy(asc(users.id), asc(projects.currency));
+  return rows.map((r) => ({ ...r, cobrado: Number(r.cobrado), pendiente: Number(r.pendiente) })) as ParticipantTotals[];
+}
+
+/** Lo que cobró un usuario en un mes (YYYY-MM), por moneda. */
+export async function getMyCollectedInMonth(userId: number, monthPrefix: string) {
+  const rows = await db
+    .select({ currency: projects.currency, total: sql<number>`sum(${paymentShares.amountCents})` })
+    .from(paymentShares)
+    .innerJoin(payments, eq(payments.id, paymentShares.paymentId))
+    .innerJoin(projects, eq(projects.id, payments.projectId))
+    .where(and(eq(paymentShares.userId, userId), eq(payments.status, "cobrado"), sql`${payments.date} like ${monthPrefix + "%"}`))
+    .groupBy(projects.currency);
+  return Object.fromEntries(rows.map((r) => [r.currency, Number(r.total)])) as MoneyByCurrency;
 }

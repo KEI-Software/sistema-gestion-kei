@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { createHash, timingSafeEqual } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -12,6 +12,8 @@ import {
   clients,
   projects,
   payments,
+  projectMembers,
+  paymentShares,
   CURRENCIES,
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
@@ -44,6 +46,14 @@ const money = (label: string) =>
 
 function fields(formData: FormData) {
   return Object.fromEntries([...formData.entries()].filter(([k]) => !k.startsWith("$")).map(([k, v]) => [k, String(v)]));
+}
+
+/** Devuelve solo los ids de usuarios que existen (sin repetir). */
+async function validUserIds(ids: number[]) {
+  const wanted = new Set(ids.filter((n) => Number.isInteger(n) && n > 0));
+  if (!wanted.size) return [];
+  const rows = await db.select({ id: users.id }).from(users).where(inArray(users.id, [...wanted]));
+  return rows.map((r) => r.id);
 }
 
 function firstError(error: z.ZodError) {
@@ -184,13 +194,19 @@ export async function saveProject(id: number | null, _: FormState, formData: For
   if (!parsed.success) return { error: firstError(parsed.error) };
   const { budget, ...rest } = parsed.data;
   const values = { ...rest, budgetCents: budget };
-  let projectId = id;
-  if (id) {
-    await db.update(projects).set(values).where(eq(projects.id, id));
-  } else {
-    const [row] = await db.insert(projects).values(values).returning({ id: projects.id });
-    projectId = row.id;
-  }
+  const memberIds = await validUserIds(formData.getAll("members").map(Number));
+  const projectId = await db.transaction(async (tx) => {
+    let pid = id;
+    if (pid) {
+      await tx.update(projects).set(values).where(eq(projects.id, pid));
+    } else {
+      const [row] = await tx.insert(projects).values(values).returning({ id: projects.id });
+      pid = row.id;
+    }
+    await tx.delete(projectMembers).where(eq(projectMembers.projectId, pid));
+    if (memberIds.length) await tx.insert(projectMembers).values(memberIds.map((userId) => ({ projectId: pid!, userId })));
+    return pid;
+  });
   revalidatePath("/", "layout");
   redirect(`/proyectos/${projectId}`);
 }
@@ -217,7 +233,25 @@ export async function addPayment(projectId: number, _: FormState, formData: Form
   const parsed = paymentSchema.safeParse(fields(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
   const { amount, ...rest } = parsed.data;
-  await db.insert(payments).values({ ...rest, amountCents: amount, projectId, createdById: me.id });
+
+  // Reparto: share_<userId> = tildado, shareAmount_<userId> = monto de esa persona.
+  const allowed = new Set(await validUserIds([...formData.keys()].filter((k) => k.startsWith("share_")).map((k) => Number(k.slice(6)))));
+  const shares: { userId: number; amountCents: number }[] = [];
+  for (const userId of allowed) {
+    const cents = parseMoneyToCents(String(formData.get(`shareAmount_${userId}`) ?? ""));
+    if (cents === null || cents <= 0) return { error: "Revisá los montos del reparto: cada participante tildado necesita un monto mayor a 0" };
+    shares.push({ userId, amountCents: cents });
+  }
+  const assigned = shares.reduce((s, x) => s + x.amountCents, 0);
+  if (assigned > amount) return { error: "El reparto suma más que el monto del pago" };
+
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(payments)
+      .values({ ...rest, amountCents: amount, projectId, createdById: me.id })
+      .returning({ id: payments.id });
+    if (shares.length) await tx.insert(paymentShares).values(shares.map((s) => ({ ...s, paymentId: row.id })));
+  });
   revalidatePath("/", "layout");
   return { ok: "Pago registrado" };
 }

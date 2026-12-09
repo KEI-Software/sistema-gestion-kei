@@ -9,9 +9,13 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <aside className="flex shrink-0 flex-col gap-6 border-b border-line bg-surface p-4 md:sticky md:top-0 md:h-screen md:w-60 md:border-b-0 md:border-r">
-        <Link href="/" className="flex flex-col gap-1.5 px-2">
-          <Image src="/brand/horizontal-claro.png" alt="KEI Software" width={1551} height={307} priority className="h-8 w-auto self-start" />
-          <span className="text-xs font-medium text-muted">Management Studio</span>
+        {/* Provisorio: falta /brand/horizontal-claro.png en el repo; mientras tanto isotipo + texto. */}
+        <Link href="/" className="flex items-center gap-2.5 px-2">
+          <Image src="/brand/isotipo.png" alt="" width={36} height={36} priority className="h-9 w-9 object-contain" />
+          <span className="leading-tight">
+            <span className="block font-display text-[15px] font-bold text-ink">KEI Software</span>
+            <span className="text-xs font-medium text-muted">Management Studio</span>
+          </span>
         </Link>
         <NavLinks />
         <div className="mt-auto hidden flex-col gap-1 border-t border-line pt-4 md:flex">

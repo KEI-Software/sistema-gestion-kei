@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getDashboard } from "@/lib/queries";
+import { getDashboard, getMyCollectedInMonth } from "@/lib/queries";
 import { requireUser } from "@/lib/auth";
 import { formatDate, formatMoney, paymentMethodLabel, todayISO } from "@/lib/format";
 import { Card, CardHeader, EmptyState, LinkButton, PageHeader } from "@/components/ui";
@@ -8,7 +8,7 @@ import { MoneyList, ProgressBar } from "@/components/money";
 export default async function DashboardPage() {
   const user = await requireUser();
   const today = todayISO();
-  const d = await getDashboard(today.slice(0, 7));
+  const [d, myShare] = await Promise.all([getDashboard(today.slice(0, 7)), getMyCollectedInMonth(user.id, today.slice(0, 7))]);
   const monthName = new Date(`${today}T12:00:00`).toLocaleDateString("es-AR", { month: "long" });
 
   const stats = [
@@ -30,7 +30,7 @@ export default async function DashboardPage() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {stats.map((s) => (
           <Link key={s.label} href={s.href}>
             <Card className="p-5 transition hover:border-brand/40">
@@ -45,6 +45,14 @@ export default async function DashboardPage() {
             <MoneyList values={d.collectedThisMonth} empty="$ 0" />
           </div>
         </Card>
+        <Link href="/pagos?estado=cobrado">
+          <Card className="h-full border-brand/30 bg-ice p-5 transition hover:border-brand/60">
+            <p className="text-xs uppercase tracking-wide text-brand-strong">Tu parte en {monthName}</p>
+            <div className="mt-2 text-xl font-semibold tabular-nums text-ink">
+              <MoneyList values={myShare} empty="$ 0" />
+            </div>
+          </Card>
+        </Link>
         <Card className="p-5">
           <p className="text-xs uppercase tracking-wide text-muted">Saldo por cobrar</p>
           <div className="mt-2 text-xl font-semibold tabular-nums text-warning">
