@@ -24,11 +24,31 @@ function equalSplit(total: number, ids: number[]) {
  * Monto del pago + a quién le corresponde parte y cuánto.
  * Envía: amount, share_<id> (tildado) y shareAmount_<id>.
  */
-export function PaymentSplitFields({ people, defaultIds, currency }: { people: Person[]; defaultIds: number[]; currency: string }) {
-  const [amount, setAmount] = useState("");
-  const [checked, setChecked] = useState<number[]>(defaultIds);
-  const [manual, setManual] = useState(false);
-  const [values, setValues] = useState<Record<number, string>>({});
+export function PaymentSplitFields({
+  people,
+  defaultIds,
+  currency,
+  initialAmountCents,
+  initialShares,
+}: {
+  people: Person[];
+  defaultIds: number[];
+  currency: string;
+  /** Para editar: monto actual del pago. */
+  initialAmountCents?: number;
+  /** Para editar: reparto actual (si existe, se muestra tal cual, no en partes iguales). */
+  initialShares?: { userId: number; amountCents: number }[];
+}) {
+  const hasInitialShares = !!initialShares && initialShares.length > 0;
+  const initial = {
+    amount: initialAmountCents ? (initialAmountCents / 100).toString() : "",
+    checked: hasInitialShares ? initialShares!.map((s) => s.userId) : defaultIds,
+    values: Object.fromEntries((initialShares ?? []).map((s) => [s.userId, (s.amountCents / 100).toString()])) as Record<number, string>,
+  };
+  const [amount, setAmount] = useState(initial.amount);
+  const [checked, setChecked] = useState<number[]>(initial.checked);
+  const [manual, setManual] = useState(hasInitialShares);
+  const [values, setValues] = useState<Record<number, string>>(initial.values);
   const ref = useRef<HTMLDivElement>(null);
 
   const totalCents = parseMoneyToCents(amount) ?? 0;
@@ -40,14 +60,15 @@ export function PaymentSplitFields({ people, defaultIds, currency }: { people: P
     const form = ref.current?.closest("form");
     if (!form) return;
     const onReset = () => {
-      setAmount("");
-      setChecked(defaultIds);
-      setManual(false);
-      setValues({});
+      setAmount(initial.amount);
+      setChecked(initial.checked);
+      setManual(hasInitialShares);
+      setValues(initial.values);
     };
     form.addEventListener("reset", onReset);
     return () => form.removeEventListener("reset", onReset);
-  }, [defaultIds]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaultIds, initialAmountCents, initialShares]);
 
   const assigned = ordered.reduce((s, id) => s + (parseMoneyToCents(shown[id] ?? "") ?? 0), 0);
   const remaining = totalCents - assigned;

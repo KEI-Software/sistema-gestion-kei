@@ -50,6 +50,9 @@ export function PaymentsTable({ rows, shares, showProject = true }: { rows: Paym
                   Marcar cobrado
                 </ConfirmAction>
               )}
+              <Link href={`/pagos/${p.id}/editar`} className="rounded-full px-2 py-1 text-xs font-medium text-muted transition hover:bg-ice hover:text-ink">
+                Editar
+              </Link>
               <ConfirmAction action={deletePayment.bind(null, p.id)} message="¿Eliminar este pago?" variant="ghost" className="!px-2 !py-1 text-xs hover:!text-danger">
                 Eliminar
               </ConfirmAction>

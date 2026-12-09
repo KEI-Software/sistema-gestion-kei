@@ -215,3 +215,39 @@ export async function getMyCollectedInMonth(userId: number, monthPrefix: string)
     .groupBy(projects.currency);
   return Object.fromEntries(rows.map((r) => [r.currency, Number(r.total)])) as MoneyByCurrency;
 }
+
+/** Un pago con su proyecto y su reparto, para editarlo. */
+export async function getPaymentForEdit(id: number) {
+  const row = await db
+    .select({
+      payment: payments,
+      projectName: projects.name,
+      currency: projects.currency,
+      clientName: clients.name,
+    })
+    .from(payments)
+    .innerJoin(projects, eq(projects.id, payments.projectId))
+    .innerJoin(clients, eq(clients.id, projects.clientId))
+    .where(eq(payments.id, id))
+    .get();
+  if (!row) return undefined;
+  const shares = await db
+    .select({ userId: paymentShares.userId, amountCents: paymentShares.amountCents })
+    .from(paymentShares)
+    .where(eq(paymentShares.paymentId, id));
+  return { ...row, shares };
+}
+
+/** Proyectos para elegir al registrar un pago desde Pagos (con moneda y participantes). */
+export async function listProjectOptionsForPayment() {
+  const rows = await db
+    .select({ id: projects.id, name: projects.name, currency: projects.currency, clientName: clients.name, status: projects.status })
+    .from(projects)
+    .innerJoin(clients, eq(clients.id, projects.clientId))
+    .orderBy(
+      sql`case ${projects.status} when 'en_curso' then 0 when 'propuesta' then 1 when 'pausado' then 2 when 'terminado' then 3 else 4 end`,
+      asc(projects.name),
+    );
+  const members = await db.select({ projectId: projectMembers.projectId, userId: projectMembers.userId }).from(projectMembers);
+  return rows.map((r) => ({ ...r, memberIds: members.filter((m) => m.projectId === r.id).map((m) => m.userId) }));
+}
