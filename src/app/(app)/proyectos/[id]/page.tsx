@@ -14,7 +14,6 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { PaymentsTable } from "@/components/payments-table";
 import { PaymentSplitFields } from "@/components/payment-split-fields";
 import { ParticipantTotalsList } from "@/components/participant-totals";
-import { ProgressBar } from "@/components/money";
 import { ProjectFiles } from "@/components/project-files";
 import { InstallmentPlanner } from "@/components/installment-planner";
 import { createInstallments } from "@/lib/actions";
@@ -89,7 +88,7 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
             startOpen={paymentRows.length === 0}
           />
           <Card>
-            <CardHeader title="Pagos" action={<ProgressBar value={paidCents} max={p.budgetCents} />} />
+            <CardHeader title="Pagos" />
             {paymentRows.length === 0 ? (
               <EmptyState title="Todavía no hay pagos registrados" />
             ) : (

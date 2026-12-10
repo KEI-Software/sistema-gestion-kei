@@ -3,7 +3,7 @@ import { getDashboard, getMyCollectedInMonth } from "@/lib/queries";
 import { requireUser } from "@/lib/auth";
 import { formatDate, formatMoney, paymentMethodLabel, todayISO } from "@/lib/format";
 import { Card, CardHeader, EmptyState, LinkButton, PageHeader } from "@/components/ui";
-import { MoneyList, ProgressBar } from "@/components/money";
+import { MoneyList } from "@/components/money";
 
 export default async function DashboardPage() {
   const user = await requireUser();
@@ -83,7 +83,6 @@ export default async function DashboardPage() {
                       <span className="text-ink">{formatMoney(p.paidCents, p.currency)}</span>
                       <span className="text-muted"> / {formatMoney(p.budgetCents, p.currency)}</span>
                     </div>
-                    <ProgressBar value={p.paidCents} max={p.budgetCents} />
                   </Link>
                 </li>
               ))}
