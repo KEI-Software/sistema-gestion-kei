@@ -8,6 +8,7 @@ import { PROJECT_STATUSES, type ProjectStatus } from "@/db/schema";
 import { formatDate, formatMoney, projectStatusLabel, projectStatusTone } from "@/lib/format";
 import { Avatar, colorFor } from "@/components/avatar";
 import { ProjectsBoard } from "@/components/projects-board";
+import { WideBoardPage } from "@/components/kanban-board";
 import { Card, EmptyState, FilterTabs, LinkButton, PageHeader, Table, Td } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Proyectos" };
@@ -21,7 +22,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/proyect
   const rows = await listProjects({ status });
 
   return (
-    <>
+    <WideBoardPage wide={!list}>
       <PageHeader title="Proyectos" subtitle={`${rows.length} proyecto${rows.length === 1 ? "" : "s"}`} actions={<LinkButton href="/proyectos/nuevo">+ Nuevo proyecto</LinkButton>} />
       <FilterTabs
         active={list ? "lista" : "tablero"}
@@ -67,6 +68,6 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/proyect
           </Table>
         </Card>
       )}
-    </>
+    </WideBoardPage>
   );
 }

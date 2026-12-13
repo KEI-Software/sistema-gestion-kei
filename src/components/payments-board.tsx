@@ -1,14 +1,17 @@
 import Link from "next/link";
-import { PAYMENT_STATUSES, type PaymentStatus } from "@/db/schema";
+import { PAYMENT_STATUSES, type Currency, type PaymentStatus } from "@/db/schema";
 import { deletePayment, setPaymentStatus } from "@/lib/actions";
 import { formatMoney, paymentMethodLabel, paymentStatusLabel, paymentStatusTone, todayISO } from "@/lib/format";
 import { formatDate } from "@/lib/format";
 import type { ShareRow } from "@/lib/queries";
 import { ConfirmAction } from "./confirm-action";
 import { KanbanBoard, Pill } from "./kanban-board";
-import { RateNote, SplitCell, type PaymentRow } from "./payments-table";
+import { RateNote, type PaymentRow } from "./payments-table";
 import { CalendarIcon } from "./projects-board";
 import { StatusMenu } from "./status-menu";
+
+// Primero lo que falta cobrar, después lo ya cobrado.
+const COLUMN_ORDER: PaymentStatus[] = ["pendiente", "cobrado"];
 
 const DOT: Record<PaymentStatus, string> = {
   pendiente: "var(--color-warning)",
@@ -29,7 +32,7 @@ export function PaymentsBoard({ rows, shares }: { rows: PaymentRow[]; shares: Ma
       itemLabel="pago"
       addHref="/pagos/nuevo"
       emptyHint="Sin pagos"
-      columns={PAYMENT_STATUSES.map((s) => ({ status: s, label: paymentStatusLabel[s], dot: DOT[s], summary: summary(s) }))}
+      columns={COLUMN_ORDER.map((s) => ({ status: s, label: paymentStatusLabel[s], dot: DOT[s], summary: summary(s) }))}
       onMove={setPaymentStatus}
       cards={rows.map((p) => {
         const overdue = p.status === "pendiente" && p.date < today;
@@ -37,16 +40,20 @@ export function PaymentsBoard({ rows, shares }: { rows: PaymentRow[]; shares: Ma
           id: p.id,
           status: p.status,
           content: (
-            <div className="flex flex-col gap-2.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[11px] font-medium tabular-nums text-faint">PAG-{p.id}</span>
-                <span className="text-right text-sm font-semibold tabular-nums text-ink">
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="text-[10px] font-medium tabular-nums text-faint">PAG-{p.id}</span>
+                  <p className="truncate text-sm font-semibold leading-tight text-ink" title={p.concept ?? undefined}>
+                    {p.concept ?? <span className="font-normal text-faint">Sin concepto</span>}
+                  </p>
+                </div>
+                <span className="shrink-0 text-right text-sm font-semibold tabular-nums text-ink">
                   {formatMoney(p.amountCents, p.currency)}
                   <RateNote payment={p} />
                 </span>
               </div>
-              <p className="text-sm font-semibold leading-snug text-ink">{p.concept ?? <span className="font-normal text-faint">Sin concepto</span>}</p>
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1">
                 <StatusMenu value={p.status} options={PAYMENT_STATUSES} labels={paymentStatusLabel} tones={paymentStatusTone} onChange={setPaymentStatus.bind(null, p.id)} label="Estado del pago" />
                 <Pill tone={overdue ? "border-danger/40 text-danger" : undefined} title={overdue ? "Vencido" : "Fecha"}>
                   <CalendarIcon />
@@ -54,29 +61,40 @@ export function PaymentsBoard({ rows, shares }: { rows: PaymentRow[]; shares: Ma
                 </Pill>
                 <Pill>{paymentMethodLabel[p.method]}</Pill>
               </div>
-              <div className="text-xs">
-                <Link href={`/proyectos/${p.projectId}`} draggable={false} className="font-medium text-body hover:underline">
-                  {p.projectName}
-                </Link>
-                <Link href={`/clientes/${p.clientId}`} draggable={false} className="block text-muted hover:underline">
-                  {p.clientName}
-                </Link>
-              </div>
-              <div className="border-t border-line pt-2 text-xs">
-                <SplitCell shares={shares.get(p.id) ?? []} total={p.amountCents} currency={p.currency} createdBy={p.createdByName} />
-              </div>
-              <div className="-mb-1 flex justify-end gap-1">
-                <Link href={`/pagos/${p.id}/editar`} draggable={false} className="rounded-full px-2 py-1 text-xs font-medium text-muted transition hover:bg-ice hover:text-ink">
-                  Editar
-                </Link>
-                <ConfirmAction action={deletePayment.bind(null, p.id)} message="¿Eliminar este pago?" variant="ghost" className="!px-2 !py-1 text-xs hover:!text-danger">
-                  Eliminar
-                </ConfirmAction>
+              <Link href={`/proyectos/${p.projectId}`} draggable={false} className="truncate text-xs text-body hover:underline" title={`${p.projectName} · ${p.clientName}`}>
+                {p.projectName} <span className="text-muted">· {p.clientName}</span>
+              </Link>
+              <div className="flex items-end justify-between gap-2 border-t border-line pt-1.5">
+                <ShareLine shares={shares.get(p.id) ?? []} total={p.amountCents} currency={p.currency} createdBy={p.createdByName} />
+                <div className="-mb-0.5 flex shrink-0 gap-0.5">
+                  <Link href={`/pagos/${p.id}/editar`} draggable={false} className="rounded-full px-1.5 py-0.5 text-[11px] font-medium text-muted transition hover:bg-ice hover:text-ink">
+                    Editar
+                  </Link>
+                  <ConfirmAction action={deletePayment.bind(null, p.id)} message="¿Eliminar este pago?" variant="ghost" className="!px-1.5 !py-0.5 text-[11px] hover:!text-danger">
+                    Eliminar
+                  </ConfirmAction>
+                </div>
               </div>
             </div>
           ),
         };
       })}
     />
+  );
+}
+
+/** Reparto en una sola línea: "Nombre US$ 100 · Nombre US$ 50". */
+function ShareLine({ shares, total, currency, createdBy }: { shares: ShareRow[]; total: number; currency: Currency; createdBy: string | null }) {
+  if (shares.length === 0) return <span className="text-[11px] text-faint">Sin repartir</span>;
+  const assigned = shares.filter((x) => !x.currency || x.currency === currency).reduce((n, x) => n + x.amountCents, 0);
+  return (
+    <p className="flex min-w-0 flex-wrap gap-x-2 text-[11px] leading-snug" title={createdBy ? `Cargado por ${createdBy}` : undefined}>
+      {shares.map((x) => (
+        <span key={x.userId} className="whitespace-nowrap">
+          <span className="text-muted">{x.userName.split(" ")[0]}</span> <span className="tabular-nums text-ink">{formatMoney(x.amountCents, x.currency ?? currency)}</span>
+        </span>
+      ))}
+      {assigned < total && <span className="whitespace-nowrap text-warning">Sin repartir {formatMoney(total - assigned, currency)}</span>}
+    </p>
   );
 }

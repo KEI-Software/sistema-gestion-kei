@@ -85,7 +85,7 @@ export function KanbanBoard<S extends string>({
               e.preventDefault();
               drop(col.status);
             }}
-            className={`flex max-h-[calc(100vh-13rem)] min-h-64 w-72 shrink-0 snap-start flex-col rounded-card border p-2 transition-colors md:w-auto md:min-w-64 md:flex-1 ${
+            className={`flex max-h-[calc(100vh-13rem)] min-h-64 w-72 shrink-0 snap-start flex-col rounded-card border p-2 transition-colors md:w-auto md:min-w-44 md:flex-1 ${
               isOver ? "border-brand bg-brand/10" : "border-line bg-ice/30"
             }`}
           >
@@ -114,7 +114,7 @@ export function KanbanBoard<S extends string>({
                     setDragId(null);
                     setOverCol(null);
                   }}
-                  className={`cursor-grab rounded-xl border border-line bg-surface p-3 shadow-card transition hover:border-line-strong active:cursor-grabbing ${
+                  className={`cursor-grab rounded-xl border border-line bg-surface p-2.5 shadow-card transition hover:border-line-strong active:cursor-grabbing ${
                     dragId === c.id ? "opacity-40" : ""
                   }`}
                 >
@@ -142,4 +142,13 @@ export function Pill({ children, tone = "", title }: { children: ReactNode; tone
       {children}
     </span>
   );
+}
+
+/**
+ * Ensancha la página para el tablero: ocupa casi todo el ancho disponible (hasta 112rem)
+ * en vez de quedar en la columna angosta del resto de la app, así se ven todas las columnas sin scroll.
+ */
+export function WideBoardPage({ wide, children }: { wide: boolean; children: ReactNode }) {
+  if (!wide) return <>{children}</>;
+  return <div className="md:relative md:left-1/2 md:w-[min(calc(100vw-20.5rem),112rem)] md:-translate-x-1/2">{children}</div>;
 }

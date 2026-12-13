@@ -4,6 +4,7 @@ import { getParticipantTotals, getSharesByPayment, listPayments } from "@/lib/qu
 import { CURRENCIES, PAYMENT_STATUSES, type Currency, type PaymentStatus } from "@/db/schema";
 import { formatMoney, paymentStatusLabel } from "@/lib/format";
 import { PaymentsBoard } from "@/components/payments-board";
+import { WideBoardPage } from "@/components/kanban-board";
 import { PaymentsTable } from "@/components/payments-table";
 import { ParticipantTotalsList } from "@/components/participant-totals";
 import { Card, CardHeader, EmptyState, FilterTabs, LinkButton, PageHeader, StatCard } from "@/components/ui";
@@ -36,7 +37,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/pagos">
   };
 
   return (
-    <>
+    <WideBoardPage wide={!list}>
       <PageHeader
         title="Pagos"
         actions={<LinkButton href="/pagos/nuevo">+ Nuevo pago</LinkButton>}
@@ -91,6 +92,6 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/pagos">
         <CardHeader title="Cuánto le tocó a cada participante" />
         <ParticipantTotalsList rows={participantTotals} />
       </Card>
-    </>
+    </WideBoardPage>
   );
 }
