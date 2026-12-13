@@ -1,6 +1,6 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
-import { db, clients, payments, projects, users, projectMembers, paymentShares, projectFiles, type Currency, type PaymentMethod, type PaymentStatus, type ProjectStatus } from "@/db";
+import { and, asc, desc, gt, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { db, clients, payments, projects, users, projectMembers, paymentShares, projectFiles, teamMessages, type Currency, type PaymentMethod, type PaymentStatus, type ProjectStatus } from "@/db";
 
 const paidSum = sql<number>`coalesce((select sum(${payments.amountCents}) from ${payments} where ${payments.projectId} = ${projects.id} and ${payments.status} = 'cobrado'), 0)`;
 const pendingSum = sql<number>`coalesce((select sum(${payments.amountCents}) from ${payments} where ${payments.projectId} = ${projects.id} and ${payments.status} = 'pendiente'), 0)`;
@@ -34,6 +34,43 @@ export async function listUsers() {
     .select({ id: users.id, name: users.name, pending: sql<boolean>`${users.passwordHash} = ''` })
     .from(users)
     .orderBy(asc(users.id));
+}
+
+/** Los perfiles del equipo, con los datos editables. */
+export async function listTeam() {
+  const rows = await db
+    .select({
+      id: users.id,
+      name: users.name,
+      username: users.username,
+      email: users.email,
+      phone: users.phone,
+      role: users.role,
+      bio: users.bio,
+      color: users.color,
+      pending: sql<boolean>`${users.passwordHash} = ''`,
+    })
+    .from(users)
+    .orderBy(asc(users.id));
+  // SQLite devuelve 0/1: lo pasamos a boolean real para poder usarlo en el JSX.
+  return rows.map((r) => ({ ...r, pending: Boolean(r.pending) }));
+}
+
+export async function getTeamMember(id: number) {
+  return (await listTeam()).find((u) => u.id === id);
+}
+
+/** Mensajes del canal: los últimos `limit`, o los posteriores a `afterId` (para el refresco). */
+export async function listMessages(opts: { afterId?: number; limit?: number } = {}) {
+  const rows = await db
+    .select()
+    .from(teamMessages)
+    .where(opts.afterId ? gt(teamMessages.id, opts.afterId) : undefined)
+    .orderBy(desc(teamMessages.id))
+    .limit(opts.limit ?? 100);
+  return rows
+    .reverse()
+    .map((m) => ({ id: m.id, authorId: m.authorId, body: m.body, createdAt: m.createdAt.getTime() }));
 }
 
 export async function listProjects(filters: { status?: ProjectStatus; clientId?: number } = {}) {

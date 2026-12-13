@@ -37,6 +37,10 @@ npm run dev       # http://localhost:3000
 - **Clientes**: datos de contacto (persona, email, teléfono con link a WhatsApp, web, ubicación, notas) y sus proyectos.
 - **Proyectos**: estado (propuesta / en curso / pausado / terminado / cancelado), responsable, moneda (USD/ARS),
   presupuesto, fechas, alcance y avance de cobro.
+- **Equipo**: los 3 perfiles de KEI (nombre, usuario, cargo, email, teléfono, "sobre mí" y color de avatar),
+  editables por cualquiera del equipo, y un **canal de chat** interno (se actualiza solo cada pocos segundos).
+  El equipo es fijo (`TEAM_SIZE = 3` en `src/db/schema.ts`): cuando ya hay 3 cuentas, `/registro` no crea más
+  (sí deja activar a un participante cargado de antemano). Para cambiar el tamaño del equipo, tocá esa constante.
 - **Pagos**: se registran desde cada proyecto, como *cobrado* o *pendiente* (cuotas a cobrar). Listado general con filtros.
 
 ## Scripts
@@ -54,9 +58,9 @@ npm run dev       # http://localhost:3000
 ```
 src/
   app/login/            pantalla de login
-  app/(app)/            páginas protegidas (resumen, clientes, proyectos, pagos, cuenta)
+  app/(app)/            páginas protegidas (resumen, clientes, proyectos, pagos, equipo, cuenta)
   components/           UI compartida
-  db/schema.ts          tablas: users, clients, projects, payments
+  db/schema.ts          tablas: users, clients, projects, payments, team_messages
   lib/actions.ts        server actions (login, CRUD)
   lib/queries.ts        consultas
   lib/auth.ts           sesión y requireUser()
