@@ -51,6 +51,7 @@ npm run dev       # http://localhost:3000
 | `npm run build` / `start` | Build y servidor de producción |
 | `npm run db:push` | Aplica el esquema (`src/db/schema.ts`) a la base |
 | `npm run db:seed` | Crea los usuarios de `KEI_USERS` |
+| `npm run user:merge -- <sobra> <queda> [--apply]` | Une dos usuarios duplicados (simula primero; con `--apply` ejecuta) |
 | `npm run db:studio` | Abre Drizzle Studio para ver/editar la base |
 
 ## Estructura
