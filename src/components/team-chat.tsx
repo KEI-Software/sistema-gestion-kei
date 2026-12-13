@@ -3,17 +3,23 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { deleteMessage, postMessage, type ChatMessage } from "@/lib/actions";
 import { Avatar } from "./avatar";
-import { buttonVariants } from "./ui";
 
 type Member = { name: string; color: string | null };
 
 const POLL_MS = 4000;
+const GROUP_GAP_MS = 5 * 60 * 1000;
+// Fijo, para que servidor y navegador agrupen los mensajes por día igual.
+const TZ = "America/Argentina/Buenos_Aires";
 
-function timeLabel(ts: number) {
-  const d = new Date(ts);
-  const time = d.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
-  const sameDay = d.toDateString() === new Date().toDateString();
-  return sameDay ? time : `${d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" })} ${time}`;
+const dayKey = (ts: number) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(ts);
+const hour = (ts: number) => new Intl.DateTimeFormat("es-AR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }).format(ts);
+
+function dayLabel(ts: number) {
+  const key = dayKey(ts);
+  const now = Date.now();
+  if (key === dayKey(now)) return "Hoy";
+  if (key === dayKey(now - 86400000)) return "Ayer";
+  return new Intl.DateTimeFormat("es-AR", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" }).format(ts);
 }
 
 export function TeamChat({ initial, meId, members }: { initial: ChatMessage[]; meId: number; members: Record<number, Member> }) {
@@ -22,7 +28,8 @@ export function TeamChat({ initial, meId, members }: { initial: ChatMessage[]; m
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
-  const stick = useRef(true); // pegado al final: se acompaña la conversación solo si ya estabas abajo
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const stick = useRef(true); // solo se acompaña la conversación si ya estabas abajo
   const lastId = useRef(initial.at(-1)?.id ?? 0);
 
   const merge = useCallback((incoming: ChatMessage[]) => {
@@ -35,7 +42,6 @@ export function TeamChat({ initial, meId, members }: { initial: ChatMessage[]; m
     lastId.current = Math.max(lastId.current, incoming[incoming.length - 1].id);
   }, []);
 
-  // Refresco periódico mientras la pestaña está a la vista.
   useEffect(() => {
     let stopped = false;
     async function poll() {
@@ -62,6 +68,13 @@ export function TeamChat({ initial, meId, members }: { initial: ChatMessage[]; m
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [messages]);
 
+  function resize() {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+  }
+
   async function send(e?: FormEvent) {
     e?.preventDefault();
     if (sending || !text.trim()) return;
@@ -71,8 +84,10 @@ export function TeamChat({ initial, meId, members }: { initial: ChatMessage[]; m
     setSending(false);
     if ("error" in res) return setError(res.error);
     setText("");
+    requestAnimationFrame(resize);
     stick.current = true;
     merge([res.message]);
+    inputRef.current?.focus();
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -88,54 +103,96 @@ export function TeamChat({ initial, meId, members }: { initial: ChatMessage[]; m
   }
 
   return (
-    <div className="flex h-[28rem] flex-col">
+    <div className="flex h-[min(36rem,calc(100dvh-13rem))] min-h-[22rem] flex-col">
       <div
         ref={listRef}
         onScroll={(e) => {
           const el = e.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
         }}
-        className="flex-1 space-y-4 overflow-y-auto px-5 py-4"
+        className="flex-1 overflow-y-auto bg-canvas/60 px-4 py-4 sm:px-6"
       >
-        {messages.length === 0 && <p className="py-10 text-center text-sm text-muted">Todavía no hay mensajes. Escribí el primero.</p>}
-        {messages.map((m) => {
+        {messages.length === 0 && (
+          <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
+            <p className="font-display text-base font-bold text-ink">Canal vacío</p>
+            <p className="text-sm text-muted">Escribí el primer mensaje para arrancar la conversación.</p>
+          </div>
+        )}
+        {messages.map((m, i) => {
+          const prev = messages[i - 1];
+          const newDay = !prev || dayKey(prev.createdAt) !== dayKey(m.createdAt);
+          const startsGroup = newDay || prev.authorId !== m.authorId || m.createdAt - prev.createdAt > GROUP_GAP_MS;
           const author = members[m.authorId];
           const mine = m.authorId === meId;
           return (
-            <div key={m.id} className="group flex gap-3">
-              <Avatar name={author?.name ?? "?"} color={author?.color} size={32} />
-              <div className="min-w-0 flex-1">
-                <p className="flex items-baseline gap-2 text-xs">
-                  <span className="text-sm font-semibold text-ink">{author?.name ?? "Ex integrante"}</span>
-                  <time suppressHydrationWarning className="text-muted">{timeLabel(m.createdAt)}</time>
-                  {mine && (
-                    <button type="button" onClick={() => remove(m.id)} className="ml-auto text-faint opacity-0 transition hover:text-danger focus:opacity-100 group-hover:opacity-100">
-                      Borrar
-                    </button>
-                  )}
-                </p>
-                <p className="whitespace-pre-wrap break-words text-sm text-body">{m.body}</p>
+            <div key={m.id}>
+              {newDay && (
+                <div className="my-4 flex items-center gap-3 text-[11px] font-medium uppercase tracking-wide text-faint first:mt-0">
+                  <span className="h-px flex-1 bg-line" />
+                  <span suppressHydrationWarning>{dayLabel(m.createdAt)}</span>
+                  <span className="h-px flex-1 bg-line" />
+                </div>
+              )}
+              <div className={`group flex items-end gap-2 ${mine ? "flex-row-reverse" : ""} ${startsGroup ? "mt-3" : "mt-0.5"}`}>
+                <div className="w-8 shrink-0">{startsGroup && !mine && <Avatar name={author?.name ?? "?"} color={author?.color} size={32} />}</div>
+                <div className={`flex min-w-0 max-w-[80%] flex-col ${mine ? "items-end" : "items-start"}`}>
+                  {startsGroup && !mine && <span className="mb-1 ml-1 text-xs font-semibold text-muted">{author?.name ?? "Ex integrante"}</span>}
+                  <div className={`flex items-center gap-2 ${mine ? "flex-row-reverse" : ""}`}>
+                    <p
+                      className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
+                        mine ? "rounded-br-md bg-brand text-white" : "rounded-bl-md border border-line bg-surface text-body"
+                      }`}
+                    >
+                      {m.body}
+                    </p>
+                    {mine && (
+                      <button
+                        type="button"
+                        onClick={() => remove(m.id)}
+                        aria-label="Borrar mensaje"
+                        className="text-xs text-faint opacity-0 transition hover:text-danger focus:opacity-100 group-hover:opacity-100"
+                      >
+                        Borrar
+                      </button>
+                    )}
+                  </div>
+                  <time suppressHydrationWarning className="mx-1 mt-0.5 text-[10px] text-faint">
+                    {hour(m.createdAt)}
+                  </time>
+                </div>
               </div>
             </div>
           );
         })}
       </div>
-      <form onSubmit={send} className="border-t border-line p-3">
+
+      <form onSubmit={send} className="border-t border-line bg-surface p-3">
         {error && <p className="mb-2 text-sm text-danger">{error}</p>}
         <div className="flex items-end gap-2">
           <textarea
+            ref={inputRef}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              resize();
+            }}
             onKeyDown={onKeyDown}
-            rows={2}
+            rows={1}
             maxLength={2000}
-            placeholder="Escribí un mensaje… (Enter envía, Shift+Enter hace un salto de línea)"
-            className="w-full resize-none rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+            aria-label="Mensaje"
+            placeholder="Escribí un mensaje…"
+            className="max-h-36 w-full resize-none rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-sm text-ink placeholder:text-muted outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
           />
-          <button type="submit" disabled={sending || !text.trim()} className={buttonVariants.primary}>
+          <button
+            type="submit"
+            disabled={sending || !text.trim()}
+            aria-label="Enviar"
+            className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-brand px-4 text-sm font-medium text-white shadow-sm transition hover:bg-brand-hover disabled:pointer-events-none disabled:opacity-40"
+          >
             Enviar
           </button>
         </div>
+        <p className="mt-1.5 px-1 text-[11px] text-faint">Enter envía · Shift+Enter salto de línea</p>
       </form>
     </div>
   );

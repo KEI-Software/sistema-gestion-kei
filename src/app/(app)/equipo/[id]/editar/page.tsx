@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getTeamMember } from "@/lib/queries";
 import { saveProfile } from "@/lib/actions";
+import { PROFILE_COLORS } from "@/db/schema";
 import { ActionForm } from "@/components/action-form";
 import { ProfileFields } from "@/components/profile-fields";
 import { Card, PageHeader } from "@/components/ui";
@@ -24,7 +25,7 @@ export default async function EditProfilePage({ params }: PageProps<"/equipo/[id
           </p>
         )}
         <ActionForm action={saveProfile.bind(null, id)}>
-          <ProfileFields profile={member} />
+          <ProfileFields profile={member} colors={PROFILE_COLORS} />
         </ActionForm>
       </Card>
     </>
