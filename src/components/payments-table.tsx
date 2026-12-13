@@ -68,7 +68,7 @@ export function PaymentsTable({ rows, shares, showProject = true }: { rows: Paym
 }
 
 /** Equivalencia en la otra moneda con el dólar oficial del momento del cobro. */
-function RateNote({ payment: p }: { payment: PaymentRow }) {
+export function RateNote({ payment: p }: { payment: PaymentRow }) {
   if (p.status !== "cobrado") return null;
   if (!p.usdRateCents) return <span className="block text-[11px] font-normal text-faint">Sin cotización</span>;
   const eq = convertCents(p.amountCents, p.currency, p.usdRateCents);
@@ -81,7 +81,7 @@ function RateNote({ payment: p }: { payment: PaymentRow }) {
   );
 }
 
-function SplitCell({ shares, total, currency, createdBy }: { shares: ShareRow[]; total: number; currency: Currency; createdBy: string | null }) {
+export function SplitCell({ shares, total, currency, createdBy }: { shares: ShareRow[]; total: number; currency: Currency; createdBy: string | null }) {
   // Solo las partes en la moneda del pago cuentan para "sin repartir".
   const assigned = shares.filter((x) => !x.currency || x.currency === currency).reduce((s, x) => s + x.amountCents, 0);
   return (
