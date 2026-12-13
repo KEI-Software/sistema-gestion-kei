@@ -106,7 +106,18 @@ export async function register(_: RegisterState, formData: FormData): Promise<Re
   const expected = process.env.REGISTRATION_CODE;
   if (!expected) return { error: "La creación de cuentas está deshabilitada.", values };
 
-  const parsed = registerSchema.safeParse(fields(formData));
+  const input = fields(formData);
+  // "Soy esta persona": elige una cuenta pendiente; el usuario sale de la base, no de lo que se escriba.
+  const claim = Number(input.claim);
+  if (input.claim) {
+    const pending = Number.isInteger(claim)
+      ? await db.select({ username: users.username, passwordHash: users.passwordHash }).from(users).where(eq(users.id, claim)).get()
+      : undefined;
+    if (!pending || pending.passwordHash) return { error: "Esa cuenta ya fue activada o no existe. Recargá la página.", values };
+    input.username = pending.username;
+    values.username = pending.username;
+  }
+  const parsed = registerSchema.safeParse(input);
   if (!parsed.success) return { error: firstError(parsed.error), values };
   const { name, username, password, code } = parsed.data;
 

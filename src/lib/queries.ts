@@ -56,6 +56,20 @@ export async function listTeam() {
   return rows.map((r) => ({ ...r, pending: Boolean(r.pending) }));
 }
 
+/** Cuentas cargadas de antemano que todavía no se registraron (sin contraseña). */
+export async function listPendingUsers() {
+  return db
+    .select({ id: users.id, username: users.username, name: users.name })
+    .from(users)
+    .where(sql`${users.passwordHash} = ''`)
+    .orderBy(asc(users.id));
+}
+
+export async function countUsers() {
+  const row = await db.select({ n: sql<number>`count(*)` }).from(users).get();
+  return Number(row?.n ?? 0);
+}
+
 export async function getTeamMember(id: number) {
   return (await listTeam()).find((u) => u.id === id);
 }
