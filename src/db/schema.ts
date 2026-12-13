@@ -112,6 +112,10 @@ export const payments = sqliteTable(
     status: text("status", { enum: PAYMENT_STATUSES }).notNull().default("cobrado"),
     concept: text("concept"),
     createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    // Dólar oficial (venta, Ámbito) al momento de cobrar: pesos por 1 USD, en centavos (1654,49 → 165449).
+    // Queda fijo en el pago; null mientras esté pendiente o si no se pudo obtener.
+    usdRateCents: integer("usd_rate_cents"),
+    usdRateAt: integer("usd_rate_at", { mode: "timestamp" }),
     ...timestamps,
   },
   (t) => [index("payments_project_idx").on(t.projectId)],

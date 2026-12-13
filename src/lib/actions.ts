@@ -24,6 +24,7 @@ import {
 } from "@/db";
 import { createSession, destroySession, requireUser } from "./auth";
 import { parseMoneyToCents } from "./format";
+import { fetchOfficialSellRate } from "./dollar";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 export type RegisterState = { error?: string; values?: { name: string; username: string } } | undefined;
@@ -330,7 +331,18 @@ type ParsedPayment =
   | {
       values: { amountCents: number; date: string; method: (typeof PAYMENT_METHODS)[number]; status: (typeof PAYMENT_STATUSES)[number]; concept: string | null };
       shares: ShareInput[];
+      /** Cotización escrita a mano (centavos de peso por dólar); null = tomar la de Ámbito al cobrar. */
+      manualRate: number | null;
     };
+
+type Rate = { usdRateCents: number | null; usdRateAt: Date | null };
+const NO_RATE: Rate = { usdRateCents: null, usdRateAt: null };
+
+/** Cotización para un cobro: la escrita a mano o, si no hay, el dólar oficial venta de Ámbito de ahora. */
+async function rateForCollection(manualRate: number | null): Promise<Rate> {
+  const cents = manualRate ?? (await fetchOfficialSellRate());
+  return cents ? { usdRateCents: cents, usdRateAt: new Date() } : NO_RATE;
+}
 
 type ShareInput = {
   userId: number;
@@ -373,17 +385,25 @@ async function parsePaymentForm(formData: FormData, projectCurrency: (typeof CUR
   const sameCurrency = shares.filter((x) => x.currency === null).reduce((s, x) => s + x.amountCents, 0);
   if (sameCurrency > amount) return { error: "El reparto suma más que el monto del pago" };
 
-  return { values: { ...rest, amountCents: amount }, shares };
+  const rateText = String(formData.get("usdRate") ?? "").trim();
+  const manualRate = rateText ? parseMoneyToCents(rateText) : null;
+  if (rateText && (manualRate === null || manualRate <= 0)) return { error: "La cotización del dólar es inválida" };
+
+  return { values: { ...rest, amountCents: amount }, shares, manualRate };
 }
 
+/** Devuelve true si el pago quedó cobrado pero sin cotización (Ámbito no respondió). */
 async function insertPayment(projectId: number, createdById: number, p: Exclude<ParsedPayment, { error: string }>) {
+  // Se consulta antes de abrir la transacción para no tenerla abierta mientras se espera a Ámbito.
+  const rate = p.values.status === "cobrado" ? await rateForCollection(p.manualRate) : NO_RATE;
   await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(payments)
-      .values({ ...p.values, projectId, createdById })
+      .values({ ...p.values, ...rate, projectId, createdById })
       .returning({ id: payments.id });
     if (p.shares.length) await tx.insert(paymentShares).values(p.shares.map((s) => ({ ...s, paymentId: row.id })));
   });
+  return p.values.status === "cobrado" && !rate.usdRateCents;
 }
 
 /** Registrar un pago desde la página del proyecto. */
@@ -393,9 +413,9 @@ export async function addPayment(projectId: number, _: FormState, formData: Form
   if (!project) return { error: "El proyecto ya no existe" };
   const p = await parsePaymentForm(formData, project.currency);
   if ("error" in p) return { error: p.error };
-  await insertPayment(projectId, me.id, p);
+  const withoutRate = await insertPayment(projectId, me.id, p);
   revalidatePath("/", "layout");
-  return { ok: "Pago registrado" };
+  return { ok: withoutRate ? "Pago registrado, pero no se pudo consultar el dólar de Ámbito. Cargá la cotización desde Editar." : "Pago registrado" };
 }
 
 /** Registrar un pago desde la sección Pagos, eligiendo el proyecto. */
@@ -417,7 +437,7 @@ export async function addPaymentWithProject(_: FormState, formData: FormData): P
 export async function updatePayment(id: number, _: FormState, formData: FormData): Promise<FormState> {
   await requireUser();
   const existing = await db
-    .select({ projectId: payments.projectId, currency: projects.currency })
+    .select({ projectId: payments.projectId, currency: projects.currency, status: payments.status, usdRateCents: payments.usdRateCents, usdRateAt: payments.usdRateAt })
     .from(payments)
     .innerJoin(projects, eq(projects.id, payments.projectId))
     .where(eq(payments.id, id))
@@ -425,8 +445,16 @@ export async function updatePayment(id: number, _: FormState, formData: FormData
   if (!existing) return { error: "El pago ya no existe" };
   const p = await parsePaymentForm(formData, existing.currency);
   if ("error" in p) return { error: p.error };
+  // Cotización: pendiente → sin cotización; si ya estaba cobrada se conserva (salvo que la cambien a mano);
+  // si pasa a cobrada (o estaba cobrada sin cotización) se toma la de ahora.
+  let rate: Rate;
+  if (p.values.status !== "cobrado") rate = NO_RATE;
+  else if (p.manualRate !== null) {
+    rate = p.manualRate === existing.usdRateCents ? { usdRateCents: existing.usdRateCents, usdRateAt: existing.usdRateAt } : await rateForCollection(p.manualRate);
+  } else if (existing.status === "cobrado" && existing.usdRateCents) rate = { usdRateCents: existing.usdRateCents, usdRateAt: existing.usdRateAt };
+  else rate = await rateForCollection(null);
   await db.transaction(async (tx) => {
-    await tx.update(payments).set(p.values).where(eq(payments.id, id));
+    await tx.update(payments).set({ ...p.values, ...rate }).where(eq(payments.id, id));
     await tx.delete(paymentShares).where(eq(paymentShares.paymentId, id));
     if (p.shares.length) await tx.insert(paymentShares).values(p.shares.map((s) => ({ ...s, paymentId: id })));
   });
@@ -501,14 +529,27 @@ export async function setProjectStatus(id: number, status: string) {
 export async function setPaymentStatus(id: number, status: string) {
   await requireUser();
   const s = z.enum(PAYMENT_STATUSES).parse(status);
-  await db.update(payments).set({ status: s }).where(eq(payments.id, id));
+  await changePaymentStatus(id, s);
   revalidatePath("/", "layout");
 }
 
 export async function markPaymentCollected(id: number) {
   await requireUser();
-  await db.update(payments).set({ status: "cobrado" }).where(eq(payments.id, id));
+  await changePaymentStatus(id, "cobrado");
   revalidatePath("/", "layout");
+}
+
+/** Cambia el estado y ajusta la cotización: al cobrar se fija el dólar de ese momento; al volver a pendiente se borra. */
+async function changePaymentStatus(id: number, status: (typeof PAYMENT_STATUSES)[number]) {
+  const prev = await db.select({ status: payments.status, usdRateCents: payments.usdRateCents }).from(payments).where(eq(payments.id, id)).get();
+  if (!prev) return;
+  if (status === "pendiente") {
+    await db.update(payments).set({ status, ...NO_RATE }).where(eq(payments.id, id));
+  } else if (prev.status === "cobrado" && prev.usdRateCents) {
+    return; // ya estaba cobrado con su cotización: no se toca
+  } else {
+    await db.update(payments).set({ status, ...(await rateForCollection(null)) }).where(eq(payments.id, id));
+  }
 }
 
 export async function deletePayment(id: number) {

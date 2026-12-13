@@ -144,6 +144,8 @@ export async function listPayments(filters: { projectId?: number; status?: Payme
       method: payments.method,
       status: payments.status,
       concept: payments.concept,
+      usdRateCents: payments.usdRateCents,
+      usdRateAt: payments.usdRateAt,
       projectId: projects.id,
       projectName: projects.name,
       currency: projects.currency,

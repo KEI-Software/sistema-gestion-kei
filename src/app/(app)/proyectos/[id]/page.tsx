@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { getParticipantTotals, getProject, getSharesByPayment, listPayments, listProjectFiles, listProjectMembers, listUsers } from "@/lib/queries";
 import { addPayment, deleteProject } from "@/lib/actions";
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from "@/db/schema";
-import { formatDate, formatMoney, paymentMethodLabel, paymentStatusLabel, projectStatusLabel, projectStatusTone, todayISO } from "@/lib/format";
+import { convertCents, formatDate, formatMoney, paymentMethodLabel, paymentStatusLabel, projectStatusLabel, projectStatusTone, todayISO } from "@/lib/format";
 import { ActionForm } from "@/components/action-form";
 import { ConfirmAction } from "@/components/confirm-action";
 import { PaymentsTable } from "@/components/payments-table";
@@ -37,9 +37,26 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
   const shares = await getSharesByPayment(paymentRows.map((r) => r.id));
   const balance = Math.max(p.budgetCents - paidCents, 0);
 
+  // Lo cobrado en la otra moneda, con el dólar de cada cobro (los que no tienen cotización no suman).
+  const collected = paymentRows.filter((r) => r.status === "cobrado");
+  const rated = collected.filter((r) => r.usdRateCents);
+  const otherCurrency = p.currency === "USD" ? "ARS" : "USD";
+  const otherPaid = rated.reduce((sum, r) => {
+    const eq = convertCents(r.amountCents, p.currency, r.usdRateCents!);
+    return sum + (p.currency === "USD" ? eq.ars : eq.usd);
+  }, 0);
+  const unrated = collected.length - rated.length;
+
   const summary = [
     { label: "Presupuesto", value: formatMoney(p.budgetCents, p.currency), icon: "$", tone: "brand" as const, text: "text-ink" },
-    { label: "Cobrado", value: formatMoney(paidCents, p.currency), icon: "✓", tone: "success" as const, text: "text-success" },
+    {
+      label: "Cobrado",
+      value: formatMoney(paidCents, p.currency),
+      sub: rated.length ? `≈ ${formatMoney(otherPaid, otherCurrency)} al dólar de cada cobro${unrated ? ` (${unrated} sin cotización)` : ""}` : undefined,
+      icon: "✓",
+      tone: "success" as const,
+      text: "text-success",
+    },
     { label: "Saldo", value: formatMoney(balance, p.currency), icon: "◔", tone: (balance > 0 ? "warning" : "muted") as "warning" | "muted", text: balance > 0 ? "text-warning" : "text-muted" },
     { label: "Pendiente agendado", value: formatMoney(pendingCents, p.currency), icon: "◷", tone: "muted" as const, text: "text-body" },
   ];
@@ -71,6 +88,7 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
         {summary.map((s) => (
           <StatCard key={s.label} label={s.label} icon={s.icon} tone={s.tone}>
             <span className={s.text}>{s.value}</span>
+            {"sub" in s && s.sub && <span className="mt-1 block font-sans text-xs font-normal text-muted">{s.sub}</span>}
           </StatCard>
         ))}
       </div>

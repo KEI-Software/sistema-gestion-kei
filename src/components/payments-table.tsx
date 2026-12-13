@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PAYMENT_STATUSES, type Currency, type PaymentMethod, type PaymentStatus } from "@/db/schema";
 import { deletePayment, setPaymentStatus } from "@/lib/actions";
-import { formatDate, formatMoney, paymentMethodLabel, paymentStatusLabel, paymentStatusTone, todayISO } from "@/lib/format";
+import { convertCents, formatDate, formatMoney, formatRate, paymentMethodLabel, paymentStatusLabel, paymentStatusTone, todayISO } from "@/lib/format";
 import type { ShareRow } from "@/lib/queries";
 import { ConfirmAction } from "./confirm-action";
 import { StatusMenu } from "./status-menu";
@@ -14,6 +14,8 @@ export type PaymentRow = {
   method: PaymentMethod;
   status: PaymentStatus;
   concept: string | null;
+  usdRateCents: number | null;
+  usdRateAt: Date | null;
   currency: Currency;
   projectId: number;
   projectName: string;
@@ -42,7 +44,10 @@ export function PaymentsTable({ rows, shares, showProject = true }: { rows: Paym
           <Td>
             <StatusMenu value={p.status} options={PAYMENT_STATUSES} labels={paymentStatusLabel} tones={paymentStatusTone} onChange={setPaymentStatus.bind(null, p.id)} label="Estado del pago" />
           </Td>
-          <Td className="whitespace-nowrap text-right font-medium tabular-nums text-ink">{formatMoney(p.amountCents, p.currency)}</Td>
+          <Td className="whitespace-nowrap text-right font-medium tabular-nums text-ink">
+            {formatMoney(p.amountCents, p.currency)}
+            <RateNote payment={p} />
+          </Td>
           <Td className="text-xs">
             <SplitCell shares={shares.get(p.id) ?? []} total={p.amountCents} currency={p.currency} createdBy={p.createdByName} />
           </Td>
@@ -59,6 +64,20 @@ export function PaymentsTable({ rows, shares, showProject = true }: { rows: Paym
         </tr>
       ))}
     </Table>
+  );
+}
+
+/** Equivalencia en la otra moneda con el dólar oficial del momento del cobro. */
+function RateNote({ payment: p }: { payment: PaymentRow }) {
+  if (p.status !== "cobrado") return null;
+  if (!p.usdRateCents) return <span className="block text-[11px] font-normal text-faint">Sin cotización</span>;
+  const eq = convertCents(p.amountCents, p.currency, p.usdRateCents);
+  const other = p.currency === "USD" ? formatMoney(eq.ars, "ARS") : formatMoney(eq.usd, "USD");
+  const when = p.usdRateAt ? ` · ${p.usdRateAt.toLocaleDateString("es-AR")}` : "";
+  return (
+    <span className="block text-[11px] font-normal text-muted" title={`Dólar oficial venta (Ámbito) al cobrar${when}`}>
+      ≈ {other} <span className="text-faint">a {formatRate(p.usdRateCents)}</span>
+    </span>
   );
 }
 
