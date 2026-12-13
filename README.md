@@ -48,6 +48,31 @@ npm run dev       # http://localhost:3000
   fallan las dos el cobro se registra igual y queda "Sin cotización"). Al volver a pendiente se borra. Código: `src/lib/dollar.ts`.
 - **Pagos**: se registran desde cada proyecto, como *cobrado* o *pendiente* (cuotas a cobrar). Listado general con filtros.
 
+## MCP: manejar el sistema desde Claude
+
+El sistema expone un servidor MCP en `/mcp` (Streamable HTTP, sin sesión). Cada integrante se conecta con un **token personal**; todo lo que haga queda a su nombre.
+
+1. Entrá a **Mi cuenta → Conectar Claude (MCP)** y creá un token (se muestra una sola vez; tratalo como una contraseña).
+2. **Claude Code**: pegá el comando que te muestra la pantalla, o:
+   ```bash
+   claude mcp add --transport http kei https://<tu-dominio>/mcp --header "Authorization: Bearer kei_..."
+   ```
+   **Claude Desktop** u otros clientes: URL `https://<tu-dominio>/mcp` + header `Authorization: Bearer kei_...`
+   (los conectores web de claude.ai piden OAuth, que todavía no está implementado).
+3. Pedile a Claude que corra `describe_system`: explica el modelo, los valores válidos y las tools.
+
+Qué se puede hacer: ver el resumen y el dólar; crear/editar/borrar clientes, proyectos (con participantes), pagos (con reparto y cotización), cuotas, adjuntos (hasta 2,5 MB) y mensajes propios del chat; consultar el equipo.
+**No** se pueden editar perfiles ni datos de las personas del equipo, contraseñas ni tokens (solo desde la web).
+
+Seguridad: los borrados piden `confirm: true` y explican qué se perdería; cada escritura queda en la tabla `audit_log` (quién, qué tool, argumentos sin secretos); los tokens se guardan hasheados y se revocan desde Mi cuenta.
+
+### Cómo se mantiene al día (leer antes de tocar el sistema)
+
+- La lógica de negocio vive en `src/server/services/`; las server actions (web) y las tools MCP (`src/mcp/tools/`) son adaptadores sobre los mismos servicios. **No pongas reglas de negocio en un action ni en una tool.**
+- **Regla del equipo: nueva funcionalidad ⇒ nuevas tools + test.** Si agregás una acción en `src/lib/actions.ts`/`file-actions.ts` o una tabla en `src/db/schema.ts`, creá su tool en `src/mcp/tools/<dominio>.ts`, registrala en `src/mcp/tools/index.ts` y declarala en `src/mcp/coverage.ts` (o marcala como excluida con el motivo).
+- `npm run mcp:check` falla si algo quedó sin cubrir (también lo hace `npm test`). `describe_system` se genera del schema, así que se actualiza solo.
+- Specs de diseño: `specs/mcp-server/`.
+
 ## Scripts
 
 | Script | Qué hace |
@@ -57,6 +82,8 @@ npm run dev       # http://localhost:3000
 | `npm run db:push` | Aplica el esquema (`src/db/schema.ts`) a la base |
 | `npm run db:seed` | Crea los usuarios de `KEI_USERS` |
 | `npm run user:merge -- <sobra> <queda> [--apply]` | Une dos usuarios duplicados (simula primero; con `--apply` ejecuta) |
+| `npm test` | Tests de servicios y del MCP (base temporal) |
+| `npm run mcp:check` | Verifica que todo el sistema tenga tools MCP |
 | `npm run db:studio` | Abre Drizzle Studio para ver/editar la base |
 
 ## Estructura
@@ -66,9 +93,12 @@ src/
   app/login/            pantalla de login
   app/(app)/            páginas protegidas (resumen, clientes, proyectos, pagos, equipo, cuenta)
   components/           UI compartida
-  db/schema.ts          tablas: users, clients, projects, payments, team_messages
+  db/schema.ts          tablas: users, clients, projects, payments, team_messages, api_tokens, audit_log…
   lib/actions.ts        server actions (login, CRUD)
   lib/queries.ts        consultas
+  server/services/      lógica de negocio compartida (web + MCP)
+  mcp/                  servidor MCP: tools por dominio, auth por token, auditoría, cobertura
+  app/mcp/route.ts      endpoint POST /mcp
   lib/auth.ts           sesión y requireUser()
   proxy.ts              redirige a /login si no hay sesión
 scripts/                setup de .env.local y seed de usuarios

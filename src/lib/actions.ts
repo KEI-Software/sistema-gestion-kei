@@ -2,29 +2,18 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, count as sqlCount, eq, inArray } from "drizzle-orm";
+import { count as sqlCount, eq } from "drizzle-orm";
 import { createHash, timingSafeEqual } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
-import {
-  db,
-  users,
-  clients,
-  projects,
-  payments,
-  projectMembers,
-  paymentShares,
-  teamMessages,
-  TEAM_SIZE,
-  PROFILE_COLORS,
-  CURRENCIES,
-  PAYMENT_METHODS,
-  PAYMENT_STATUSES,
-  PROJECT_STATUSES,
-} from "@/db";
+import { db, users, TEAM_SIZE, PROFILE_COLORS } from "@/db";
 import { createSession, destroySession, requireUser } from "./auth";
-import { parseMoneyToCents } from "./format";
-import { fetchOfficialSellRate } from "./dollar";
+import type { Actor } from "@/server/result";
+import * as clientsSvc from "@/server/services/clients";
+import * as projectsSvc from "@/server/services/projects";
+import * as paymentsSvc from "@/server/services/payments";
+import * as chatSvc from "@/server/services/chat";
+import * as tokensSvc from "@/server/services/tokens";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 export type RegisterState = { error?: string; values?: { name: string; username: string } } | undefined;
@@ -33,31 +22,8 @@ const optional = z
   .string()
   .trim()
   .transform((v) => (v === "" ? null : v));
-const date = z
-  .string()
-  .trim()
-  .refine((v) => v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v), "Fecha inválida")
-  .transform((v) => (v === "" ? null : v));
-const money = (label: string) =>
-  z.string().transform((v, ctx) => {
-    const cents = parseMoneyToCents(v || "0");
-    if (cents === null) {
-      ctx.addIssue({ code: "custom", message: `${label}: monto inválido` });
-      return z.NEVER;
-    }
-    return cents;
-  });
-
 function fields(formData: FormData) {
   return Object.fromEntries([...formData.entries()].filter(([k]) => !k.startsWith("$")).map(([k, v]) => [k, String(v)]));
-}
-
-/** Devuelve solo los ids de usuarios que existen (sin repetir). */
-async function validUserIds(ids: number[]) {
-  const wanted = new Set(ids.filter((n) => Number.isInteger(n) && n > 0));
-  if (!wanted.size) return [];
-  const rows = await db.select({ id: users.id }).from(users).where(inArray(users.id, [...wanted]));
-  return rows.map((r) => r.id);
 }
 
 function firstError(error: z.ZodError) {
@@ -197,269 +163,121 @@ export async function saveProfile(id: number, _: FormState, formData: FormData):
 
 // ---------- Canal del equipo ----------
 
-export type ChatMessage = { id: number; authorId: number; body: string; createdAt: number };
+export type ChatMessage = chatSvc.ChatMessage;
 
 export async function postMessage(body: string): Promise<{ error: string } | { message: ChatMessage }> {
   const me = await requireUser();
-  const text = body.trim();
-  if (!text) return { error: "Escribí un mensaje" };
-  if (text.length > 2000) return { error: "El mensaje es muy largo (máximo 2000 caracteres)" };
-  const [row] = await db.insert(teamMessages).values({ authorId: me.id, body: text }).returning();
-  return { message: { id: row.id, authorId: row.authorId, body: row.body, createdAt: row.createdAt.getTime() } };
+  const res = await chatSvc.postMessage(me, body);
+  return res.ok ? { message: res.data } : { error: res.error };
 }
 
 /** Solo se puede borrar un mensaje propio. */
 export async function deleteMessage(id: number) {
-  const me = await requireUser();
-  await db.delete(teamMessages).where(and(eq(teamMessages.id, id), eq(teamMessages.authorId, me.id)));
+  await chatSvc.deleteOwnMessage(await requireUser(), id);
 }
 
 // ---------- Clientes ----------
 
-const clientSchema = z.object({
-  name: z.string().trim().min(1, "El nombre es obligatorio"),
-  contactName: optional,
-  email: optional.refine((v) => v === null || z.email().safeParse(v).success, "Email inválido"),
-  phone: optional,
-  website: optional,
-  location: optional,
-  notes: optional,
-});
-
 export async function saveClient(id: number | null, _: FormState, formData: FormData): Promise<FormState> {
-  await requireUser();
-  const parsed = clientSchema.safeParse(fields(formData));
-  if (!parsed.success) return { error: firstError(parsed.error) };
-  let clientId = id;
-  if (id) {
-    await db.update(clients).set(parsed.data).where(eq(clients.id, id));
-  } else {
-    const [row] = await db.insert(clients).values(parsed.data).returning({ id: clients.id });
-    clientId = row.id;
-  }
+  const me: Actor = await requireUser();
+  const res = await clientsSvc.saveClient(me, id, fields(formData));
+  if (!res.ok) return { error: res.error };
   revalidatePath("/", "layout");
-  redirect(`/clientes/${clientId}`);
+  redirect(`/clientes/${res.data.id}`);
 }
 
 export async function deleteClient(id: number) {
-  await requireUser();
-  await db.delete(clients).where(eq(clients.id, id));
+  await clientsSvc.deleteClient(await requireUser(), id);
   revalidatePath("/", "layout");
   redirect("/clientes");
 }
 
 // ---------- Proyectos ----------
 
-const projectSchema = z.object({
-  // Vacío cuando se crea un cliente nuevo junto con el proyecto (newClientName).
-  clientId: z.string().optional().transform((v) => (v ? Number(v) : null)),
-  name: z.string().trim().min(1, "El nombre es obligatorio"),
-  description: optional,
-  status: z.enum(PROJECT_STATUSES),
-  currency: z.enum(CURRENCIES),
-  budget: money("Presupuesto"),
-  startDate: date,
-  dueDate: date,
-  ownerId: z
-    .string()
-    .transform((v) => (v ? Number(v) : null))
-    .pipe(z.number().int().positive().nullable()),
-});
-
 export async function saveProject(id: number | null, _: FormState, formData: FormData): Promise<FormState> {
-  await requireUser();
-  const parsed = projectSchema.safeParse(fields(formData));
-  if (!parsed.success) return { error: firstError(parsed.error) };
-  const { budget, clientId, ...rest } = parsed.data;
-
-  // Cliente: uno existente o uno nuevo que se crea junto con el proyecto.
-  const newClient = clientSchema.pick({ name: true, contactName: true, email: true, phone: true }).safeParse({
-    name: String(formData.get("newClientName") ?? ""),
-    contactName: String(formData.get("newClientContact") ?? ""),
-    email: String(formData.get("newClientEmail") ?? ""),
-    phone: String(formData.get("newClientPhone") ?? ""),
+  const me: Actor = await requireUser();
+  const f = fields(formData);
+  const newClientName = String(formData.get("newClientName") ?? "").trim();
+  const res = await projectsSvc.saveProject(me, id, {
+    clientId: f.clientId || null,
+    newClient: newClientName
+      ? {
+          name: newClientName,
+          contactName: String(formData.get("newClientContact") ?? ""),
+          email: String(formData.get("newClientEmail") ?? ""),
+          phone: String(formData.get("newClientPhone") ?? ""),
+        }
+      : undefined,
+    name: f.name,
+    description: f.description,
+    status: f.status,
+    currency: f.currency,
+    budget: f.budget,
+    startDate: f.startDate,
+    dueDate: f.dueDate,
+    ownerId: f.ownerId || null,
+    memberIds: formData.getAll("members").map(Number).filter((n) => Number.isInteger(n) && n > 0),
   });
-  const creatingClient = String(formData.get("newClientName") ?? "").trim() !== "";
-  if (creatingClient && !newClient.success) return { error: firstError(newClient.error) };
-  if (!creatingClient) {
-    const exists = clientId && Number.isInteger(clientId) ? await db.select({ id: clients.id }).from(clients).where(eq(clients.id, clientId)).get() : undefined;
-    if (!exists) return { error: "Elegí un cliente" };
-  }
-
-  const memberIds = await validUserIds(formData.getAll("members").map(Number));
-  const projectId = await db.transaction(async (tx) => {
-    let cid = clientId!;
-    if (creatingClient && newClient.success) {
-      const [c] = await tx.insert(clients).values(newClient.data).returning({ id: clients.id });
-      cid = c.id;
-    }
-    const values = { ...rest, clientId: cid, budgetCents: budget };
-    let pid = id;
-    if (pid) {
-      await tx.update(projects).set(values).where(eq(projects.id, pid));
-    } else {
-      const [row] = await tx.insert(projects).values(values).returning({ id: projects.id });
-      pid = row.id;
-    }
-    await tx.delete(projectMembers).where(eq(projectMembers.projectId, pid));
-    if (memberIds.length) await tx.insert(projectMembers).values(memberIds.map((userId) => ({ projectId: pid!, userId })));
-    return pid;
-  });
+  if (!res.ok) return { error: res.error };
   revalidatePath("/", "layout");
-  redirect(`/proyectos/${projectId}`);
+  redirect(`/proyectos/${res.data.id}`);
 }
 
 export async function deleteProject(id: number) {
-  await requireUser();
-  await db.delete(projects).where(eq(projects.id, id));
+  await projectsSvc.deleteProject(await requireUser(), id);
   revalidatePath("/", "layout");
   redirect("/proyectos");
 }
 
 // ---------- Pagos ----------
 
-const paymentSchema = z.object({
-  amount: money("Monto").refine((c) => c > 0, "El monto debe ser mayor a 0"),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida"),
-  method: z.enum(PAYMENT_METHODS),
-  status: z.enum(PAYMENT_STATUSES),
-  concept: optional,
-});
-
-type ParsedPayment =
-  | { error: string }
-  | {
-      values: { amountCents: number; date: string; method: (typeof PAYMENT_METHODS)[number]; status: (typeof PAYMENT_STATUSES)[number]; concept: string | null };
-      shares: ShareInput[];
-      /** Cotización escrita a mano (centavos de peso por dólar); null = tomar la de Ámbito al cobrar. */
-      manualRate: number | null;
-    };
-
-type Rate = { usdRateCents: number | null; usdRateAt: Date | null };
-const NO_RATE: Rate = { usdRateCents: null, usdRateAt: null };
-
-/** Cotización para un cobro: la escrita a mano o, si no hay, el dólar oficial venta de Ámbito de ahora. */
-async function rateForCollection(manualRate: number | null): Promise<Rate> {
-  const cents = manualRate ?? (await fetchOfficialSellRate());
-  return cents ? { usdRateCents: cents, usdRateAt: new Date() } : NO_RATE;
-}
-
-type ShareInput = {
-  userId: number;
-  amountCents: number;
-  currency: (typeof CURRENCIES)[number] | null;
-  date: string | null;
-  method: (typeof PAYMENT_METHODS)[number] | null;
-};
-
 /**
- * Valida el pago y su reparto. Por participante: share_<id> (tildado), shareAmount_<id>,
+ * Pasa el formulario al input del servicio. Por participante: share_<id> (tildado), shareAmount_<id>,
  * y opcionales shareCurrency_<id>, shareDate_<id>, shareMethod_<id> (vacío = igual que el pago).
- * Solo las partes en la moneda del proyecto se comparan contra el monto del pago.
  */
-async function parsePaymentForm(formData: FormData, projectCurrency: (typeof CURRENCIES)[number]): Promise<ParsedPayment> {
-  const parsed = paymentSchema.safeParse(fields(formData));
-  if (!parsed.success) return { error: firstError(parsed.error) };
-  const { amount, ...rest } = parsed.data;
-
-  const allowed = await validUserIds([...formData.keys()].filter((k) => k.startsWith("share_")).map((k) => Number(k.slice(6))));
-  const shares: ShareInput[] = [];
-  for (const userId of allowed) {
-    const cents = parseMoneyToCents(String(formData.get(`shareAmount_${userId}`) ?? ""));
-    if (cents === null || cents <= 0) return { error: "Revisá los montos del reparto: cada participante tildado necesita un monto mayor a 0" };
-    const cur = String(formData.get(`shareCurrency_${userId}`) ?? "");
-    const date = String(formData.get(`shareDate_${userId}`) ?? "");
-    const method = String(formData.get(`shareMethod_${userId}`) ?? "");
-    if (cur && !(CURRENCIES as readonly string[]).includes(cur)) return { error: "Moneda inválida en el reparto" };
-    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Fecha inválida en el reparto" };
-    if (method && !(PAYMENT_METHODS as readonly string[]).includes(method)) return { error: "Medio de pago inválido en el reparto" };
-    shares.push({
+function paymentInput(formData: FormData) {
+  const f = fields(formData);
+  const shares = [...formData.keys()]
+    .filter((k) => k.startsWith("share_"))
+    .map((k) => Number(k.slice(6)))
+    .filter((n) => Number.isInteger(n) && n > 0)
+    .map((userId) => ({
       userId,
-      amountCents: cents,
-      // Se guarda null cuando coincide con el pago, así sigue los cambios del pago.
-      currency: cur && cur !== projectCurrency ? (cur as ShareInput["currency"]) : null,
-      date: date && date !== rest.date ? date : null,
-      method: method && method !== rest.method ? (method as ShareInput["method"]) : null,
-    });
-  }
-  const sameCurrency = shares.filter((x) => x.currency === null).reduce((s, x) => s + x.amountCents, 0);
-  if (sameCurrency > amount) return { error: "El reparto suma más que el monto del pago" };
-
-  const rateText = String(formData.get("usdRate") ?? "").trim();
-  const manualRate = rateText ? parseMoneyToCents(rateText) : null;
-  if (rateText && (manualRate === null || manualRate <= 0)) return { error: "La cotización del dólar es inválida" };
-
-  return { values: { ...rest, amountCents: amount }, shares, manualRate };
-}
-
-/** Devuelve true si el pago quedó cobrado pero sin cotización (Ámbito no respondió). */
-async function insertPayment(projectId: number, createdById: number, p: Exclude<ParsedPayment, { error: string }>) {
-  // Se consulta antes de abrir la transacción para no tenerla abierta mientras se espera a Ámbito.
-  const rate = p.values.status === "cobrado" ? await rateForCollection(p.manualRate) : NO_RATE;
-  await db.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(payments)
-      .values({ ...p.values, ...rate, projectId, createdById })
-      .returning({ id: payments.id });
-    if (p.shares.length) await tx.insert(paymentShares).values(p.shares.map((s) => ({ ...s, paymentId: row.id })));
-  });
-  return p.values.status === "cobrado" && !rate.usdRateCents;
+      amount: String(formData.get(`shareAmount_${userId}`) ?? ""),
+      currency: String(formData.get(`shareCurrency_${userId}`) ?? "") || null,
+      date: String(formData.get(`shareDate_${userId}`) ?? "") || null,
+      method: String(formData.get(`shareMethod_${userId}`) ?? "") || null,
+    }));
+  return { amount: f.amount, date: f.date, method: f.method, status: f.status, concept: f.concept, shares, usdRate: f.usdRate ?? "" };
 }
 
 /** Registrar un pago desde la página del proyecto. */
 export async function addPayment(projectId: number, _: FormState, formData: FormData): Promise<FormState> {
   const me = await requireUser();
-  const project = await db.select({ currency: projects.currency }).from(projects).where(eq(projects.id, projectId)).get();
-  if (!project) return { error: "El proyecto ya no existe" };
-  const p = await parsePaymentForm(formData, project.currency);
-  if ("error" in p) return { error: p.error };
-  const withoutRate = await insertPayment(projectId, me.id, p);
+  const res = await paymentsSvc.addPayment(me, projectId, paymentInput(formData));
+  if (!res.ok) return { error: res.error };
   revalidatePath("/", "layout");
-  return { ok: withoutRate ? "Pago registrado, pero no se pudo consultar el dólar de Ámbito. Cargá la cotización desde Editar." : "Pago registrado" };
+  return { ok: res.data.withoutRate ? "Pago registrado, pero no se pudo consultar el dólar de Ámbito. Cargá la cotización desde Editar." : "Pago registrado" };
 }
 
 /** Registrar un pago desde la sección Pagos, eligiendo el proyecto. */
 export async function addPaymentWithProject(_: FormState, formData: FormData): Promise<FormState> {
   const me = await requireUser();
   const projectId = Number(formData.get("projectId"));
-  const project = Number.isInteger(projectId) && projectId > 0
-    ? await db.select({ id: projects.id, currency: projects.currency }).from(projects).where(eq(projects.id, projectId)).get()
-    : undefined;
-  if (!project) return { error: "Elegí un proyecto" };
-  const p = await parsePaymentForm(formData, project.currency);
-  if ("error" in p) return { error: p.error };
-  await insertPayment(project.id, me.id, p);
+  if (!Number.isInteger(projectId) || projectId <= 0) return { error: "Elegí un proyecto" };
+  const res = await paymentsSvc.addPayment(me, projectId, paymentInput(formData));
+  if (!res.ok) return { error: res.error };
   revalidatePath("/", "layout");
-  redirect(`/proyectos/${project.id}`);
+  redirect(`/proyectos/${projectId}`);
 }
 
 /** Editar un pago existente (datos y reparto). */
 export async function updatePayment(id: number, _: FormState, formData: FormData): Promise<FormState> {
-  await requireUser();
-  const existing = await db
-    .select({ projectId: payments.projectId, currency: projects.currency, status: payments.status, usdRateCents: payments.usdRateCents, usdRateAt: payments.usdRateAt })
-    .from(payments)
-    .innerJoin(projects, eq(projects.id, payments.projectId))
-    .where(eq(payments.id, id))
-    .get();
-  if (!existing) return { error: "El pago ya no existe" };
-  const p = await parsePaymentForm(formData, existing.currency);
-  if ("error" in p) return { error: p.error };
-  // Cotización: pendiente → sin cotización; si ya estaba cobrada se conserva (salvo que la cambien a mano);
-  // si pasa a cobrada (o estaba cobrada sin cotización) se toma la de ahora.
-  let rate: Rate;
-  if (p.values.status !== "cobrado") rate = NO_RATE;
-  else if (p.manualRate !== null) {
-    rate = p.manualRate === existing.usdRateCents ? { usdRateCents: existing.usdRateCents, usdRateAt: existing.usdRateAt } : await rateForCollection(p.manualRate);
-  } else if (existing.status === "cobrado" && existing.usdRateCents) rate = { usdRateCents: existing.usdRateCents, usdRateAt: existing.usdRateAt };
-  else rate = await rateForCollection(null);
-  await db.transaction(async (tx) => {
-    await tx.update(payments).set({ ...p.values, ...rate }).where(eq(payments.id, id));
-    await tx.delete(paymentShares).where(eq(paymentShares.paymentId, id));
-    if (p.shares.length) await tx.insert(paymentShares).values(p.shares.map((s) => ({ ...s, paymentId: id })));
-  });
+  const me = await requireUser();
+  const res = await paymentsSvc.updatePayment(me, id, paymentInput(formData));
+  if (!res.ok) return { error: res.error };
   revalidatePath("/", "layout");
-  redirect(`/proyectos/${existing.projectId}`);
+  redirect(`/proyectos/${res.data.projectId}`);
 }
 
 /**
@@ -468,92 +286,57 @@ export async function updatePayment(id: number, _: FormState, formData: FormData
  */
 export async function createInstallments(projectId: number, _: FormState, formData: FormData): Promise<FormState> {
   const me = await requireUser();
-  const project = await db.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).get();
-  if (!project) return { error: "El proyecto ya no existe" };
-
   const count = Number(formData.get("count"));
   if (!Number.isInteger(count) || count < 1 || count > 36) return { error: "La cantidad de cuotas tiene que ser entre 1 y 36" };
-
-  const rows: { amountCents: number; date: string }[] = [];
-  for (let i = 0; i < count; i++) {
-    const amountCents = parseMoneyToCents(String(formData.get(`amount_${i}`) ?? ""));
-    const date = String(formData.get(`date_${i}`) ?? "");
-    if (amountCents === null || amountCents <= 0) return { error: `Revisá el monto de la cuota ${i + 1}` };
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: `Revisá la fecha de la cuota ${i + 1}` };
-    rows.push({ amountCents, date });
-  }
-
-  const splitIds = await validUserIds(formData.getAll("split").map(Number));
-  /** Partes iguales en centavos; lo que sobra va a los primeros. */
-  const shareOf = (total: number) => {
-    const base = Math.floor(total / splitIds.length);
-    let rest = total - base * splitIds.length;
-    return splitIds.map((userId) => {
-      const extra = rest > 0 ? 1 : 0;
-      rest -= extra;
-      return { userId, amountCents: base + extra };
-    });
-  };
-
-  await db.transaction(async (tx) => {
-    for (const [i, r] of rows.entries()) {
-      const [row] = await tx
-        .insert(payments)
-        .values({
-          projectId,
-          amountCents: r.amountCents,
-          date: r.date,
-          method: "transferencia",
-          status: "pendiente",
-          concept: `Cuota ${i + 1} de ${count}`,
-          createdById: me.id,
-        })
-        .returning({ id: payments.id });
-      const shares = splitIds.length ? shareOf(r.amountCents).filter((s) => s.amountCents > 0) : [];
-      if (shares.length) await tx.insert(paymentShares).values(shares.map((s) => ({ ...s, paymentId: row.id })));
-    }
+  const installments = Array.from({ length: count }, (_, i) => ({
+    amount: String(formData.get(`amount_${i}`) ?? ""),
+    date: String(formData.get(`date_${i}`) ?? ""),
+  }));
+  const res = await paymentsSvc.createInstallments(me, projectId, {
+    installments,
+    splitUserIds: formData.getAll("split").map(Number).filter((n) => Number.isInteger(n) && n > 0),
   });
+  if (!res.ok) return { error: res.error };
   revalidatePath("/", "layout");
   return { ok: `Se crearon ${count} ${count === 1 ? "cuota" : "cuotas"}` };
 }
 
 /** Cambiar el estado de un proyecto desde el badge (StatusMenu). */
 export async function setProjectStatus(id: number, status: string) {
-  await requireUser();
-  const s = z.enum(PROJECT_STATUSES).parse(status);
-  await db.update(projects).set({ status: s }).where(eq(projects.id, id));
+  await projectsSvc.setProjectStatus(await requireUser(), id, status);
   revalidatePath("/", "layout");
 }
 
 /** Cambiar el estado de un pago (cobrado / pendiente) desde el badge. */
 export async function setPaymentStatus(id: number, status: string) {
-  await requireUser();
-  const s = z.enum(PAYMENT_STATUSES).parse(status);
-  await changePaymentStatus(id, s);
+  await paymentsSvc.setPaymentStatus(await requireUser(), id, status);
   revalidatePath("/", "layout");
 }
 
 export async function markPaymentCollected(id: number) {
-  await requireUser();
-  await changePaymentStatus(id, "cobrado");
+  await paymentsSvc.setPaymentStatus(await requireUser(), id, "cobrado");
   revalidatePath("/", "layout");
-}
-
-/** Cambia el estado y ajusta la cotización: al cobrar se fija el dólar de ese momento; al volver a pendiente se borra. */
-async function changePaymentStatus(id: number, status: (typeof PAYMENT_STATUSES)[number]) {
-  const prev = await db.select({ status: payments.status, usdRateCents: payments.usdRateCents }).from(payments).where(eq(payments.id, id)).get();
-  if (!prev) return;
-  if (status === "pendiente") {
-    await db.update(payments).set({ status, ...NO_RATE }).where(eq(payments.id, id));
-  } else if (prev.status === "cobrado" && prev.usdRateCents) {
-    return; // ya estaba cobrado con su cotización: no se toca
-  } else {
-    await db.update(payments).set({ status, ...(await rateForCollection(null)) }).where(eq(payments.id, id));
-  }
 }
 
 export async function deletePayment(id: number) {
-  await requireUser();
-  await db.delete(payments).where(eq(payments.id, id));
+  await paymentsSvc.deletePayment(await requireUser(), id);
   revalidatePath("/", "layout");
+}
+
+// ---------- Tokens de API (MCP) ----------
+
+export type TokenState = { error?: string; token?: string } | undefined;
+
+/** Crea un token personal. El texto completo se devuelve una sola vez. */
+export async function createApiToken(_: TokenState, formData: FormData): Promise<TokenState> {
+  const me = await requireUser();
+  const res = await tokensSvc.createApiToken(me, String(formData.get("name") ?? ""));
+  if (!res.ok) return { error: res.error };
+  revalidatePath("/cuenta");
+  return { token: res.data.token };
+}
+
+export async function revokeApiToken(id: number) {
+  await tokensSvc.revokeApiToken(await requireUser(), id);
+  revalidatePath("/cuenta");
 }
