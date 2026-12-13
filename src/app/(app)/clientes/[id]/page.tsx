@@ -9,7 +9,8 @@ import { getClient, listProjects } from "@/lib/queries";
 import { deleteClient } from "@/lib/actions";
 import { formatDate, formatMoney, projectStatusLabel, projectStatusTone } from "@/lib/format";
 import { ConfirmAction } from "@/components/confirm-action";
-import { Card, CardHeader, EmptyState, LinkButton, PageHeader, Table, Td } from "@/components/ui";
+import { Avatar, colorFor } from "@/components/avatar";
+import { Card, CardHeader, Chip, EmptyState, LinkButton, PageHeader, Table, Td } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Cliente" };
 
@@ -30,21 +31,7 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
   const projectRows = await listProjects({ clientId: id });
   const wa = client.phone ? whatsappLink(client.phone) : null;
 
-  const info: [string, React.ReactNode][] = [
-    ["Contacto", client.contactName],
-    ["Email", client.email && <a href={`mailto:${client.email}`} className="hover:underline">{client.email}</a>],
-    [
-      "Teléfono",
-      client.phone && (
-        <span className="flex flex-wrap items-center gap-2">
-          <a href={`tel:${client.phone}`} className="hover:underline">{client.phone}</a>
-          {wa && <a href={wa} target="_blank" rel="noreferrer" className="text-xs text-success hover:underline">WhatsApp ↗</a>}
-        </span>
-      ),
-    ],
-    ["Web", client.website && <a href={websiteHref(client.website)} target="_blank" rel="noreferrer" className="hover:underline">{client.website} ↗</a>],
-    ["Ubicación", client.location],
-  ];
+  const color = colorFor(client.name);
 
   return (
     <>
@@ -62,30 +49,39 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
         }
       />
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="p-5">
-          <dl className="flex flex-col gap-4 text-sm">
-            {info.map(([label, value]) => (
-              <div key={label}>
-                <dt className="text-xs uppercase tracking-wide text-muted">{label}</dt>
-                <dd className="mt-0.5 text-ink">{value || <span className="text-faint">—</span>}</dd>
-              </div>
-            ))}
-            {client.notes && (
-              <div>
-                <dt className="text-xs uppercase tracking-wide text-muted">Notas</dt>
-                <dd className="mt-0.5 whitespace-pre-wrap text-body">{client.notes}</dd>
+        <Card className="h-fit overflow-hidden">
+          <div className="h-14" style={{ backgroundImage: `linear-gradient(120deg, ${color}, ${color}55)` }} />
+          <div className="px-5 pb-5">
+            <div className="-mt-8">
+              <Avatar name={client.name} color={color} size={64} ring />
+            </div>
+            <h2 className="mt-3 font-display text-lg font-bold leading-tight text-ink">{client.name}</h2>
+            <p className="text-sm text-muted">{client.contactName ?? "Sin persona de contacto"}</p>
+            {(client.email || client.phone || client.website) && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {client.email && <Chip href={`mailto:${client.email}`}>✉ {client.email}</Chip>}
+                {client.phone && <Chip href={`tel:${client.phone}`}>{client.phone}</Chip>}
+                {wa && <Chip href={wa} external>WhatsApp ↗</Chip>}
+                {client.website && <Chip href={websiteHref(client.website)} external>{client.website} ↗</Chip>}
               </div>
             )}
-          </dl>
+            {client.location && <p className="mt-4 text-sm text-body"><span className="text-muted">Ubicación:</span> {client.location}</p>}
+            {client.notes && (
+              <div className="mt-4 rounded-xl bg-canvas p-3">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-muted">Notas</p>
+                <p className="mt-1 whitespace-pre-wrap text-sm text-body">{client.notes}</p>
+              </div>
+            )}
+          </div>
         </Card>
-        <Card className="lg:col-span-2">
+        <Card className="overflow-hidden lg:col-span-2">
           <CardHeader title="Proyectos" action={<LinkButton href={`/proyectos/nuevo?cliente=${id}`} variant="ghost">+ Proyecto</LinkButton>} />
           {projectRows.length === 0 ? (
             <EmptyState title="Este cliente no tiene proyectos" />
           ) : (
             <Table head={["Proyecto", "Estado", "Cobrado", "Entrega"]}>
               {projectRows.map((p) => (
-                <tr key={p.id} className="hover:bg-surface">
+                <tr key={p.id} className="hover:bg-ice/40">
                   <Td><Link href={`/proyectos/${p.id}`} className="font-medium text-ink hover:underline">{p.name}</Link></Td>
                   <Td><StatusMenu value={p.status} options={PROJECT_STATUSES} labels={projectStatusLabel} tones={projectStatusTone} onChange={setProjectStatus.bind(null, p.id)} label="Estado del proyecto" /></Td>
                   <Td className="whitespace-nowrap tabular-nums text-body">

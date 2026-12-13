@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { db, users } from "@/db";
 import { SESSION_COOKIE, SESSION_DAYS, signSession, verifySession } from "./session-token";
 
-export type CurrentUser = { id: number; username: string; name: string };
+export type CurrentUser = { id: number; username: string; name: string; color: string | null };
 
 export async function createSession(userId: number) {
   const token = await signSession(userId);
@@ -28,7 +28,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const uid = await verifySession((await cookies()).get(SESSION_COOKIE)?.value);
   if (!uid) return null;
   const user = await db
-    .select({ id: users.id, username: users.username, name: users.name })
+    .select({ id: users.id, username: users.username, name: users.name, color: users.color })
     .from(users)
     .where(eq(users.id, uid))
     .get();

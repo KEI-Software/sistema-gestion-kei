@@ -2,8 +2,9 @@ import Link from "next/link";
 import { getDashboard, getMyCollectedInMonth } from "@/lib/queries";
 import { requireUser } from "@/lib/auth";
 import { formatDate, formatMoney, paymentMethodLabel, todayISO } from "@/lib/format";
-import { Card, CardHeader, EmptyState, LinkButton, PageHeader } from "@/components/ui";
+import { Card, CardHeader, EmptyState, LinkButton, PageHeader, StatCard } from "@/components/ui";
 import { MoneyList } from "@/components/money";
+import { Avatar, colorFor } from "@/components/avatar";
 
 export default async function DashboardPage() {
   const user = await requireUser();
@@ -11,10 +12,10 @@ export default async function DashboardPage() {
   const [d, myShare] = await Promise.all([getDashboard(today.slice(0, 7)), getMyCollectedInMonth(user.id, today.slice(0, 7))]);
   const monthName = new Date(`${today}T12:00:00`).toLocaleDateString("es-AR", { month: "long" });
 
-  const stats = [
-    { label: "Clientes", value: d.counts.clients, href: "/clientes" },
-    { label: "Proyectos en curso", value: d.counts.active, href: "/proyectos?estado=en_curso" },
-    { label: "Propuestas abiertas", value: d.counts.proposals, href: "/proyectos?estado=propuesta" },
+  const counters = [
+    { label: "Clientes", value: d.counts.clients, href: "/clientes", icon: "◉", tone: "brand" as const },
+    { label: "Proyectos en curso", value: d.counts.active, href: "/proyectos?estado=en_curso", icon: "▤", tone: "success" as const },
+    { label: "Propuestas abiertas", value: d.counts.proposals, href: "/proyectos?estado=propuesta", icon: "◧", tone: "warning" as const },
   ];
 
   return (
@@ -31,46 +32,37 @@ export default async function DashboardPage() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {stats.map((s) => (
-          <Link key={s.label} href={s.href}>
-            <Card className="p-5 transition hover:border-brand/40">
-              <p className="text-xs uppercase tracking-wide text-muted">{s.label}</p>
-              <p className="mt-2 text-3xl font-semibold tabular-nums text-ink">{s.value}</p>
-            </Card>
+        {counters.map((s) => (
+          <Link key={s.label} href={s.href} className="group">
+            <StatCard label={s.label} icon={s.icon} tone={s.tone} className="group-hover:-translate-y-0.5 group-hover:border-brand/40">
+              {s.value}
+            </StatCard>
           </Link>
         ))}
-        <Card className="p-5">
-          <p className="text-xs uppercase tracking-wide text-muted">Cobrado en {monthName}</p>
-          <div className="mt-2 text-xl font-semibold tabular-nums text-success">
-            <MoneyList values={d.collectedThisMonth} empty="$ 0" />
-          </div>
-        </Card>
-        <Link href="/pagos?estado=cobrado">
-          <Card className="h-full border-brand/30 bg-ice p-5 transition hover:border-brand/60">
-            <p className="text-xs uppercase tracking-wide text-brand-strong">Tu parte en {monthName}</p>
-            <div className="mt-2 text-xl font-semibold tabular-nums text-ink">
-              <MoneyList values={myShare} empty="$ 0" />
-            </div>
-          </Card>
+        <StatCard label={`Cobrado en ${monthName}`} icon="$" tone="success">
+          <span className="text-success"><MoneyList values={d.collectedThisMonth} empty="$ 0" /></span>
+        </StatCard>
+        <Link href="/pagos?estado=cobrado" className="group">
+          <StatCard label={`Tu parte en ${monthName}`} icon="☺" featured className="h-full group-hover:-translate-y-0.5">
+            <MoneyList values={myShare} empty="$ 0" />
+          </StatCard>
         </Link>
-        <Card className="p-5">
-          <p className="text-xs uppercase tracking-wide text-muted">Saldo por cobrar</p>
-          <div className="mt-2 text-xl font-semibold tabular-nums text-warning">
-            <MoneyList values={d.outstanding} empty="$ 0" />
-          </div>
-        </Card>
+        <StatCard label="Saldo por cobrar" icon="◔" tone="warning">
+          <span className="text-warning"><MoneyList values={d.outstanding} empty="$ 0" /></span>
+        </StatCard>
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Card className="lg:col-span-2">
-          <CardHeader title="Proyectos en curso" action={<Link href="/proyectos" className="text-xs text-muted hover:text-ink">Ver todos →</Link>} />
+        <Card className="overflow-hidden lg:col-span-2">
+          <CardHeader title="Proyectos en curso" action={<Link href="/proyectos" className="text-xs font-medium text-brand-strong hover:underline">Ver todos →</Link>} />
           {d.active.length === 0 ? (
             <EmptyState title="No hay proyectos en curso" />
           ) : (
             <ul className="divide-y divide-line">
               {d.active.map((p) => (
                 <li key={p.id}>
-                  <Link href={`/proyectos/${p.id}`} className="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3 hover:bg-surface">
+                  <Link href={`/proyectos/${p.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 transition hover:bg-ice/40">
+                    <Avatar name={p.clientName} color={colorFor(p.clientName)} size={36} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium text-ink">{p.name}</p>
                       <p className="text-xs text-muted">
@@ -80,7 +72,7 @@ export default async function DashboardPage() {
                       </p>
                     </div>
                     <div className="text-right text-sm tabular-nums">
-                      <span className="text-ink">{formatMoney(p.paidCents, p.currency)}</span>
+                      <span className="font-medium text-ink">{formatMoney(p.paidCents, p.currency)}</span>
                       <span className="text-muted"> / {formatMoney(p.budgetCents, p.currency)}</span>
                     </div>
                   </Link>
@@ -90,29 +82,35 @@ export default async function DashboardPage() {
           )}
         </Card>
 
-        <Card>
-          <CardHeader title="Pagos pendientes" action={<Link href="/pagos?estado=pendiente" className="text-xs text-muted hover:text-ink">Ver todos →</Link>} />
+        <Card className="overflow-hidden">
+          <CardHeader title="Pagos pendientes" action={<Link href="/pagos?estado=pendiente" className="text-xs font-medium text-brand-strong hover:underline">Ver todos →</Link>} />
           {d.upcoming.length === 0 ? (
             <EmptyState title="No hay pagos pendientes" />
           ) : (
             <ul className="divide-y divide-line">
-              {d.upcoming.map((p) => (
-                <li key={p.id} className="flex items-center justify-between gap-4 px-5 py-3">
-                  <div className="min-w-0">
-                    <Link href={`/proyectos/${p.projectId}`} className="block truncate text-sm font-medium text-ink hover:underline">{p.projectName}</Link>
-                    <p className="text-xs text-muted">
-                      {p.clientName} · <span className={p.date < today ? "text-danger" : ""}>{formatDate(p.date)}</span>
-                    </p>
-                  </div>
-                  <span className="text-sm font-medium tabular-nums text-warning">{formatMoney(p.amountCents, p.currency)}</span>
-                </li>
-              ))}
+              {d.upcoming.map((p) => {
+                const late = p.date < today;
+                return (
+                  <li key={p.id} className="flex items-center justify-between gap-4 px-5 py-3">
+                    <div className="min-w-0">
+                      <Link href={`/proyectos/${p.projectId}`} className="block truncate text-sm font-medium text-ink hover:underline">{p.projectName}</Link>
+                      <p className="text-xs text-muted">
+                        {p.clientName} ·{" "}
+                        <span className={late ? "rounded-full bg-danger/10 px-1.5 py-0.5 font-medium text-danger" : ""}>
+                          {late ? "Vencido " : ""}{formatDate(p.date)}
+                        </span>
+                      </p>
+                    </div>
+                    <span className="text-sm font-semibold tabular-nums text-warning">{formatMoney(p.amountCents, p.currency)}</span>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </Card>
 
-        <Card>
-          <CardHeader title="Últimos cobros" action={<Link href="/pagos" className="text-xs text-muted hover:text-ink">Ver todos →</Link>} />
+        <Card className="overflow-hidden">
+          <CardHeader title="Últimos cobros" action={<Link href="/pagos" className="text-xs font-medium text-brand-strong hover:underline">Ver todos →</Link>} />
           {d.recent.length === 0 ? (
             <EmptyState title="Todavía no hay cobros registrados" />
           ) : (
@@ -125,7 +123,7 @@ export default async function DashboardPage() {
                       {p.clientName} · {formatDate(p.date)} · {paymentMethodLabel[p.method]}
                     </p>
                   </div>
-                  <span className="text-sm font-medium tabular-nums text-success">{formatMoney(p.amountCents, p.currency)}</span>
+                  <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-success">+ {formatMoney(p.amountCents, p.currency)}</span>
                 </li>
               ))}
             </ul>

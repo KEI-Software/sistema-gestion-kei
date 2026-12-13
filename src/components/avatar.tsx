@@ -20,3 +20,12 @@ export function Avatar({ name, color, size = 40, ring = false }: { name: string;
     </span>
   );
 }
+
+const PALETTE = ["#3f7dff", "#0b7a55", "#a8590a", "#c4243f", "#7c3aed", "#0e7490"];
+
+/** Color estable derivado del nombre, para entidades que no guardan un color (clientes, etc.). */
+export function colorFor(name: string) {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return PALETTE[h % PALETTE.length];
+}

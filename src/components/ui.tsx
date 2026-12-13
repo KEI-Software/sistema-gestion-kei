@@ -58,9 +58,64 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 export function CardHeader({ title, action }: { title: string; action?: ReactNode }) {
   return (
     <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-      <h2 className="text-sm font-semibold text-ink">{title}</h2>
+      <h2 className="font-display text-[15px] font-bold text-ink">{title}</h2>
       {action}
     </div>
+  );
+}
+
+const statTones = {
+  brand: "bg-brand/10 text-brand",
+  success: "bg-success/10 text-success",
+  warning: "bg-warning/10 text-warning",
+  danger: "bg-danger/10 text-danger",
+  muted: "bg-ice text-muted",
+} as const;
+
+/** Tarjeta de cifra: icono con color, etiqueta y valor. `featured` la pinta con el azul de marca. */
+export function StatCard({
+  label,
+  icon,
+  tone = "brand",
+  featured = false,
+  children,
+  className = "",
+}: {
+  label: string;
+  icon?: ReactNode;
+  tone?: keyof typeof statTones;
+  featured?: boolean;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`relative overflow-hidden rounded-card border p-5 shadow-card transition ${
+        featured ? "border-transparent text-white" : "border-line bg-surface"
+      } ${className}`}
+      style={featured ? { backgroundImage: "linear-gradient(135deg, #3f7dff, #2a52d6)" } : undefined}
+    >
+      <div className="flex items-center gap-2.5">
+        {icon && (
+          <span className={`flex h-8 w-8 items-center justify-center rounded-xl text-sm ${featured ? "bg-white/20 text-white" : statTones[tone]}`}>{icon}</span>
+        )}
+        <p className={`text-xs font-medium uppercase tracking-wide ${featured ? "text-white/80" : "text-muted"}`}>{label}</p>
+      </div>
+      <div className="mt-3 font-display text-2xl font-bold tabular-nums">{children}</div>
+    </div>
+  );
+}
+
+/** Píldora para datos de contacto (email, teléfono, web). */
+export function Chip({ href, children, external = false }: { href: string; children: ReactNode; external?: boolean }) {
+  return (
+    <a
+      href={href}
+      {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
+      className="max-w-full truncate rounded-full border border-line px-3 py-1 text-xs font-medium text-body transition hover:bg-ice"
+    >
+      {children}
+    </a>
   );
 }
 
@@ -77,7 +132,7 @@ export function PageHeader({ title, subtitle, actions, back }: { title: string; 
             ← {back.label}
           </Link>
         )}
-        <h1 className="text-3xl font-bold tracking-tight text-ink">{title}</h1>
+        <h1 className="font-display text-3xl font-bold tracking-tight text-ink">{title}</h1>
         {subtitle && <div className="mt-1 text-sm text-muted">{subtitle}</div>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -99,7 +154,7 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
+          <tr className="border-b border-line bg-canvas/60 text-left text-[11px] uppercase tracking-wider text-muted">
             {head.map((h, i) => (
               <th key={i} className="px-5 py-3 font-medium whitespace-nowrap">
                 {h}

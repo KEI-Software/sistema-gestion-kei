@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { listProjects } from "@/lib/queries";
 import { PROJECT_STATUSES, type ProjectStatus } from "@/db/schema";
 import { formatDate, formatMoney, projectStatusLabel, projectStatusTone } from "@/lib/format";
+import { Avatar, colorFor } from "@/components/avatar";
 import { Card, EmptyState, FilterTabs, LinkButton, PageHeader, Table, Td } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Proyectos" };
@@ -23,7 +24,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/proyect
         active={status ?? "todos"}
         items={[{ key: "todos", label: "Todos", href: "/proyectos" }, ...PROJECT_STATUSES.map((s) => ({ key: s, label: projectStatusLabel[s], href: `/proyectos?estado=${s}` }))]}
       />
-      <Card>
+      <Card className="overflow-hidden">
         {rows.length === 0 ? (
           <EmptyState title="No hay proyectos para mostrar">
             <LinkButton href="/proyectos/nuevo">Crear proyecto</LinkButton>
@@ -31,9 +32,14 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/proyect
         ) : (
           <Table head={["Proyecto", "Cliente", "Estado", "Responsable", "Cobrado / Total", "Entrega"]}>
             {rows.map((p) => (
-              <tr key={p.id} className="hover:bg-surface">
+              <tr key={p.id} className="hover:bg-ice/40">
                 <Td><Link href={`/proyectos/${p.id}`} className="font-medium text-ink hover:underline">{p.name}</Link></Td>
-                <Td><Link href={`/clientes/${p.clientId}`} className="text-muted hover:underline">{p.clientName}</Link></Td>
+                <Td>
+                  <Link href={`/clientes/${p.clientId}`} className="flex items-center gap-2 text-muted hover:underline">
+                    <Avatar name={p.clientName} color={colorFor(p.clientName)} size={24} />
+                    {p.clientName}
+                  </Link>
+                </Td>
                 <Td><StatusMenu value={p.status} options={PROJECT_STATUSES} labels={projectStatusLabel} tones={projectStatusTone} onChange={setProjectStatus.bind(null, p.id)} label="Estado del proyecto" /></Td>
                 <Td className="text-muted">{p.ownerName ?? "—"}</Td>
                 <Td className="whitespace-nowrap tabular-nums text-body">

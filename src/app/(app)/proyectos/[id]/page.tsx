@@ -17,7 +17,7 @@ import { ParticipantTotalsList } from "@/components/participant-totals";
 import { ProjectFiles } from "@/components/project-files";
 import { InstallmentPlanner } from "@/components/installment-planner";
 import { createInstallments } from "@/lib/actions";
-import { Card, CardHeader, EmptyState, Field, Input, LinkButton, PageHeader, Select } from "@/components/ui";
+import { Card, CardHeader, EmptyState, Field, Input, LinkButton, PageHeader, Select, StatCard } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Proyecto" };
 
@@ -38,10 +38,10 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
   const balance = Math.max(p.budgetCents - paidCents, 0);
 
   const summary = [
-    { label: "Presupuesto", value: formatMoney(p.budgetCents, p.currency), tone: "text-ink" },
-    { label: "Cobrado", value: formatMoney(paidCents, p.currency), tone: "text-success" },
-    { label: "Saldo", value: formatMoney(balance, p.currency), tone: balance > 0 ? "text-warning" : "text-muted" },
-    { label: "Pendiente agendado", value: formatMoney(pendingCents, p.currency), tone: "text-body" },
+    { label: "Presupuesto", value: formatMoney(p.budgetCents, p.currency), icon: "$", tone: "brand" as const, text: "text-ink" },
+    { label: "Cobrado", value: formatMoney(paidCents, p.currency), icon: "✓", tone: "success" as const, text: "text-success" },
+    { label: "Saldo", value: formatMoney(balance, p.currency), icon: "◔", tone: (balance > 0 ? "warning" : "muted") as "warning" | "muted", text: balance > 0 ? "text-warning" : "text-muted" },
+    { label: "Pendiente agendado", value: formatMoney(pendingCents, p.currency), icon: "◷", tone: "muted" as const, text: "text-body" },
   ];
 
   return (
@@ -69,10 +69,9 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {summary.map((s) => (
-          <Card key={s.label} className="p-5">
-            <p className="text-xs uppercase tracking-wide text-muted">{s.label}</p>
-            <p className={`mt-2 text-xl font-semibold tabular-nums ${s.tone}`}>{s.value}</p>
-          </Card>
+          <StatCard key={s.label} label={s.label} icon={s.icon} tone={s.tone}>
+            <span className={s.text}>{s.value}</span>
+          </StatCard>
         ))}
       </div>
 
