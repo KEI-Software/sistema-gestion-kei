@@ -22,7 +22,8 @@ npm run dev       # http://localhost:3000
 ### Cuentas
 
 - **Crear cuenta**: desde el login → "Crear cuenta" (`/registro`). Pide nombre, usuario, contraseña
-  y el código de acceso (`REGISTRATION_CODE`). Sin ese código nadie puede registrarse, porque la app es pública
+  y el código de acceso (`REGISTRATION_CODE`). Si ya te cargaron como participante (`npm run participant:add`), elegite en el selector
+  "¿Quién sos?" para activar esa cuenta y conservar tus proyectos y pagos; así no se crean duplicados. Sin ese código nadie puede registrarse, porque la app es pública
   y muestra datos de clientes y pagos. Si `REGISTRATION_CODE` no está definido, el registro queda deshabilitado.
 - Para cambiar el código, cambiá `REGISTRATION_CODE` (en `.env.local` o en Vercel) y volvé a desplegar.
   Las cuentas ya creadas siguen funcionando.
