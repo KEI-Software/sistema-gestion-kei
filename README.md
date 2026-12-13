@@ -44,8 +44,8 @@ npm run dev       # http://localhost:3000
   (sí deja activar a un participante cargado de antemano). Para cambiar el tamaño del equipo, tocá esa constante.
 - **Dólar al cobrar**: cuando un pago pasa a *cobrado* (al registrarlo, al marcarlo o al editarlo) se guarda el **dólar
   oficial venta** de [Ámbito](https://www.ambito.com/contenidos/dolar.html) de ese momento, fijo en el pago, y se muestra
-  el equivalente (USD ↔ ARS). En Editar se puede escribir la cotización a mano (si Ámbito no responde, el cobro se
-  registra igual y queda "Sin cotización"). Al volver a pendiente se borra. Código: `src/lib/dollar.ts`.
+  el equivalente (USD ↔ ARS). En Editar se puede escribir la cotización a mano (si Ámbito no responde se usa dolarapi.com como respaldo, y si
+  fallan las dos el cobro se registra igual y queda "Sin cotización"). Al volver a pendiente se borra. Código: `src/lib/dollar.ts`.
 - **Pagos**: se registran desde cada proyecto, como *cobrado* o *pendiente* (cuotas a cobrar). Listado general con filtros.
 
 ## Scripts
