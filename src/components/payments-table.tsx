@@ -27,7 +27,7 @@ export function PaymentsTable({ rows, shares, showProject = true }: { rows: Paym
   return (
     <Table head={["Fecha", ...(showProject ? ["Proyecto"] : []), "Concepto", "Medio", "Estado", "Monto", "Reparto", ""]}>
       {rows.map((p) => (
-        <tr key={p.id} className="hover:bg-surface">
+        <tr key={p.id} className="hover:bg-ice/40">
           <Td className={`whitespace-nowrap tabular-nums ${p.status === "pendiente" && p.date < today ? "text-danger" : "text-muted"}`}>
             {formatDate(p.date)}
           </Td>

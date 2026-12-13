@@ -5,7 +5,7 @@ import { getProject, getProjectMemberIds, listClientOptions, listUsers } from "@
 import { saveProject } from "@/lib/actions";
 import { ActionForm } from "@/components/action-form";
 import { ProjectFields } from "@/components/project-fields";
-import { Card, PageHeader } from "@/components/ui";
+import { FormCard, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Editar proyecto" };
 
@@ -18,11 +18,11 @@ export default async function EditProjectPage({ params }: PageProps<"/proyectos/
   return (
     <>
       <PageHeader title={`Editar ${row.project.name}`} back={{ href: `/proyectos/${id}`, label: row.project.name }} />
-      <Card className="max-w-3xl p-6">
-        <ActionForm action={saveProject.bind(null, id)}>
+      <FormCard className="max-w-3xl">
+        <ActionForm action={saveProject.bind(null, id)} cancelHref={`/proyectos/${id}`}>
           <ProjectFields project={row.project} clients={clientOptions} users={userOptions} memberIds={memberIds} />
         </ActionForm>
-      </Card>
+      </FormCard>
     </>
   );
 }
