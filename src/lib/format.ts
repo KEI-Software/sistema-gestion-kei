@@ -24,6 +24,25 @@ export function parseMoneyToCents(input: string): number | null {
   return Math.round(Number(s) * 100);
 }
 
+/**
+ * Equivalencia de un monto en la otra moneda según la cotización (pesos por dólar, en centavos).
+ * Devuelve el monto en USD y en ARS, ambos en centavos.
+ */
+export function convertCents(amountCents: number, currency: Currency | string, rateCents: number) {
+  return currency === "USD"
+    ? { usd: amountCents, ars: Math.round((amountCents * rateCents) / 100) }
+    : { usd: Math.round((amountCents * 100) / rateCents), ars: amountCents };
+}
+
+export function formatRate(rateCents: number) {
+  return formatMoney(rateCents, "ARS");
+}
+
+/** Cotización guardada → texto para el campo de edición ("1654,49"). */
+export function rateToInput(rateCents: number) {
+  return (rateCents / 100).toFixed(2).replace(".", ",");
+}
+
 export function centsToInput(cents: number) {
   return (cents / 100).toString();
 }
