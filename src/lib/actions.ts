@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { eq, inArray } from "drizzle-orm";
+import { and, count as sqlCount, eq, inArray } from "drizzle-orm";
 import { createHash, timingSafeEqual } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -14,6 +14,9 @@ import {
   payments,
   projectMembers,
   paymentShares,
+  teamMessages,
+  TEAM_SIZE,
+  PROFILE_COLORS,
   CURRENCIES,
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
@@ -120,6 +123,10 @@ export async function register(_: RegisterState, formData: FormData): Promise<Re
     redirect("/");
   }
 
+  // El equipo es fijo: una vez completo no se crean más cuentas nuevas.
+  const [{ total }] = await db.select({ total: sqlCount() }).from(users);
+  if (total >= TEAM_SIZE) return { error: "El equipo ya está completo: no se pueden crear más cuentas.", values };
+
   const [row] = await db
     .insert(users)
     .values({ name, username, passwordHash: await bcrypt.hash(password, 12) })
@@ -144,6 +151,55 @@ export async function changePassword(_: FormState, formData: FormData): Promise<
   if (!user || !(await bcrypt.compare(current, user.passwordHash))) return { error: "La contraseña actual no es correcta" };
   await db.update(users).set({ passwordHash: await bcrypt.hash(next, 12) }).where(eq(users.id, me.id));
   return { ok: "Contraseña actualizada" };
+}
+
+// ---------- Equipo ----------
+
+const profileSchema = z.object({
+  name: z.string().trim().min(2, "Ingresá el nombre").max(60, "El nombre es muy largo"),
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9._-]{3,30}$/, "El usuario debe tener entre 3 y 30 caracteres: letras, números, punto, guion o guion bajo"),
+  email: optional.refine((v) => v === null || z.email().safeParse(v).success, "Email inválido"),
+  phone: optional,
+  role: optional.refine((v) => v === null || v.length <= 60, "El cargo es muy largo"),
+  bio: optional.refine((v) => v === null || v.length <= 500, "La descripción es muy larga (máximo 500 caracteres)"),
+  color: z.enum(PROFILE_COLORS),
+});
+
+/** Edita el perfil de cualquier integrante del equipo (la contraseña solo la cambia cada uno desde Mi cuenta). */
+export async function saveProfile(id: number, _: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const parsed = profileSchema.safeParse(fields(formData));
+  if (!parsed.success) return { error: firstError(parsed.error) };
+  const target = await db.select({ id: users.id }).from(users).where(eq(users.id, id)).get();
+  if (!target) return { error: "Ese perfil ya no existe" };
+  const clash = await db.select({ id: users.id }).from(users).where(eq(users.username, parsed.data.username)).get();
+  if (clash && clash.id !== id) return { error: "Ese usuario ya lo usa otra persona" };
+  await db.update(users).set(parsed.data).where(eq(users.id, id));
+  revalidatePath("/", "layout");
+  redirect("/equipo");
+}
+
+// ---------- Canal del equipo ----------
+
+export type ChatMessage = { id: number; authorId: number; body: string; createdAt: number };
+
+export async function postMessage(body: string): Promise<{ error: string } | { message: ChatMessage }> {
+  const me = await requireUser();
+  const text = body.trim();
+  if (!text) return { error: "Escribí un mensaje" };
+  if (text.length > 2000) return { error: "El mensaje es muy largo (máximo 2000 caracteres)" };
+  const [row] = await db.insert(teamMessages).values({ authorId: me.id, body: text }).returning();
+  return { message: { id: row.id, authorId: row.authorId, body: row.body, createdAt: row.createdAt.getTime() } };
+}
+
+/** Solo se puede borrar un mensaje propio. */
+export async function deleteMessage(id: number) {
+  const me = await requireUser();
+  await db.delete(teamMessages).where(and(eq(teamMessages.id, id), eq(teamMessages.authorId, me.id)));
 }
 
 // ---------- Clientes ----------

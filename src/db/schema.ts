@@ -12,8 +12,34 @@ export const users = sqliteTable("users", {
   username: text("username").notNull().unique(),
   name: text("name").notNull(),
   passwordHash: text("password_hash").notNull(),
+  // Perfil del integrante (todo opcional, se edita desde Equipo).
+  email: text("email"),
+  phone: text("phone"),
+  role: text("role"), // cargo o especialidad
+  bio: text("bio"),
+  color: text("color"), // color del avatar (hex)
   ...timestamps,
 });
+
+/** El equipo son siempre estas personas: no se crean ni se borran perfiles desde la app. */
+export const TEAM_SIZE = 3;
+
+/** Colores disponibles para el avatar de cada perfil. */
+export const PROFILE_COLORS = ["#3f7dff", "#0b7a55", "#a8590a", "#c4243f", "#7c3aed", "#0e7490"] as const;
+
+/** Mensajes del canal interno del equipo. */
+export const teamMessages = sqliteTable(
+  "team_messages",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    authorId: integer("author_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    ...timestamps,
+  },
+  (t) => [index("team_messages_created_idx").on(t.createdAt)],
+);
 
 export const clients = sqliteTable("clients", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -150,6 +176,7 @@ export const projectFiles = sqliteTable(
 );
 
 export type User = typeof users.$inferSelect;
+export type TeamMessage = typeof teamMessages.$inferSelect;
 export type Client = typeof clients.$inferSelect;
 export type Project = typeof projects.$inferSelect;
 export type Payment = typeof payments.$inferSelect;

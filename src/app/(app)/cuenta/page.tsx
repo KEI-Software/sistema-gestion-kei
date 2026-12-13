@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth";
 import { changePassword } from "@/lib/actions";
 import { ActionForm } from "@/components/action-form";
-import { Card, CardHeader, Field, Input, PageHeader } from "@/components/ui";
+import { Card, CardHeader, Field, Input, LinkButton, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Mi cuenta" };
 
@@ -10,7 +10,11 @@ export default async function AccountPage() {
   const user = await requireUser();
   return (
     <>
-      <PageHeader title="Mi cuenta" subtitle={`${user.name} · @${user.username}`} />
+      <PageHeader
+        title="Mi cuenta"
+        subtitle={`${user.name} · @${user.username}`}
+        actions={<LinkButton href={`/equipo/${user.id}/editar`} variant="secondary">Editar mi perfil</LinkButton>}
+      />
       <Card className="max-w-md">
         <CardHeader title="Cambiar contraseña" />
         <div className="p-5">
