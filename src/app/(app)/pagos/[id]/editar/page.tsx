@@ -6,7 +6,7 @@ import { updatePayment } from "@/lib/actions";
 import { ActionForm } from "@/components/action-form";
 import { PaymentSplitFields } from "@/components/payment-split-fields";
 import { PaymentCommonFields } from "@/components/payment-common-fields";
-import { Card, PageHeader } from "@/components/ui";
+import { FormCard, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Editar pago" };
 
@@ -25,12 +25,12 @@ export default async function EditPaymentPage({ params }: PageProps<"/pagos/[id]
         subtitle={`${projectName} · ${clientName} · ${currency}`}
         back={{ href: `/proyectos/${payment.projectId}`, label: projectName }}
       />
-      <Card className="max-w-xl p-6">
-        <ActionForm action={updatePayment.bind(null, id)} submitLabel="Guardar cambios">
+      <FormCard className="max-w-xl">
+        <ActionForm action={updatePayment.bind(null, id)} cancelHref={`/proyectos/${payment.projectId}`} submitLabel="Guardar cambios">
           <PaymentSplitFields people={people} defaultIds={memberIds} currency={currency} initialAmountCents={payment.amountCents} initialShares={shares} />
           <PaymentCommonFields payment={payment} />
         </ActionForm>
-      </Card>
+      </FormCard>
     </>
   );
 }

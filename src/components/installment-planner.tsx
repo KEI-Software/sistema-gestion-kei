@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { FormState } from "@/lib/actions";
 import { formatMoney, parseMoneyToCents, todayISO } from "@/lib/format";
 import { ActionForm } from "./action-form";
+import { Avatar } from "./avatar";
 import { inputClass } from "./ui";
 
 type Frequency = "mensual" | "quincenal" | "semanal";
@@ -52,7 +53,7 @@ export function InstallmentPlanner({
   budgetCents: number;
   /** Lo ya cobrado o agendado: se descuenta del precio para sugerir el monto de cada cuota. */
   alreadyPlannedCents: number;
-  people: { id: number; name: string }[];
+  people: { id: number; name: string; color?: string | null }[];
   memberIds: number[];
   startOpen: boolean;
 }) {
@@ -99,10 +100,10 @@ export function InstallmentPlanner({
   }
 
   return (
-    <details open={startOpen} className="group rounded-[var(--radius-card)] border border-line bg-surface shadow-card">
+    <details open={startOpen} className="group overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-card">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5">
         <span>
-          <span className="block text-sm font-semibold text-ink">Plan de cuotas</span>
+          <span className="block font-display text-[15px] font-bold text-ink">Plan de cuotas</span>
           <span className="text-xs text-muted">
             {budgetCents > 0 ? `Precio ${formatMoney(budgetCents, currency)} · falta planificar ${formatMoney(remaining, currency)}` : "Cargá el precio en Editar para que sugiera los montos"}
           </span>
@@ -146,7 +147,7 @@ export function InstallmentPlanner({
           </div>
 
           <input type="hidden" name="count" value={count} />
-          <ol className="flex flex-col divide-y divide-line rounded-lg border border-line">
+          <ol className="flex flex-col divide-y divide-line overflow-hidden rounded-xl border border-line">
             {rows.map((r, i) => (
               <li key={i} className="grid grid-cols-[5.5rem_1fr_8rem] items-center gap-2 px-3 py-2">
                 <span className="text-sm text-muted">Cuota {i + 1}</span>
@@ -196,7 +197,7 @@ export function InstallmentPlanner({
               {people.map((u) => (
                 <label
                   key={u.id}
-                  className="flex cursor-pointer items-center gap-2 rounded-full border border-line px-3.5 py-1.5 text-sm text-body transition has-[:checked]:border-brand/50 has-[:checked]:bg-ice has-[:checked]:text-ink"
+                  className="flex cursor-pointer items-center gap-2 rounded-full border border-line py-1 pl-1.5 pr-3.5 text-sm text-body transition hover:border-line-strong has-[:checked]:border-brand/50 has-[:checked]:bg-ice has-[:checked]:text-ink"
                 >
                   <input
                     type="checkbox"
@@ -206,6 +207,7 @@ export function InstallmentPlanner({
                     onChange={() => setSplit((s) => (s.includes(u.id) ? s.filter((x) => x !== u.id) : [...s, u.id]))}
                     className="h-3.5 w-3.5 accent-[var(--color-brand)]"
                   />
+                  <Avatar name={u.name} color={u.color} size={24} />
                   {u.name}
                 </label>
               ))}

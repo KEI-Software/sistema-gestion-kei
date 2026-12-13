@@ -31,7 +31,7 @@ export async function getClient(id: number) {
 export async function listUsers() {
   // pending: participante cargado de antemano que todavía no se registró (sin contraseña).
   return db
-    .select({ id: users.id, name: users.name, pending: sql<boolean>`${users.passwordHash} = ''` })
+    .select({ id: users.id, name: users.name, color: users.color, pending: sql<boolean>`${users.passwordHash} = ''` })
     .from(users)
     .orderBy(asc(users.id));
 }

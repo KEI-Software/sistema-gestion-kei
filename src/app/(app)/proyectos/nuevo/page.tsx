@@ -4,7 +4,7 @@ import { listClientOptions, listUsers } from "@/lib/queries";
 import { saveProject } from "@/lib/actions";
 import { ActionForm } from "@/components/action-form";
 import { ProjectFields } from "@/components/project-fields";
-import { Card, EmptyState, LinkButton, PageHeader } from "@/components/ui";
+import { FormCard, EmptyState, LinkButton, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Nuevo proyecto" };
 
@@ -16,17 +16,17 @@ export default async function NewProjectPage({ searchParams }: PageProps<"/proye
   return (
     <>
       <PageHeader title="Nuevo proyecto" back={{ href: "/proyectos", label: "Proyectos" }} />
-      <Card className="max-w-3xl p-6">
+      <FormCard className="max-w-3xl">
         {clientOptions.length === 0 ? (
           <EmptyState title="Primero necesitás cargar un cliente">
             <LinkButton href="/clientes/nuevo">Nuevo cliente</LinkButton>
           </EmptyState>
         ) : (
-          <ActionForm action={saveProject.bind(null, null)} submitLabel="Crear proyecto">
+          <ActionForm action={saveProject.bind(null, null)} cancelHref="/proyectos" submitLabel="Crear proyecto">
             <ProjectFields clients={clientOptions} users={userOptions} defaultClientId={cliente} defaultOwnerId={me.id} />
           </ActionForm>
         )}
-      </Card>
+      </FormCard>
     </>
   );
 }

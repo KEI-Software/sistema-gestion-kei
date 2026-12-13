@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Avatar as BaseAvatar, colorFor } from "./avatar";
 import { inputClass } from "./ui";
 
 type ClientOption = { id: number; name: string };
@@ -83,7 +84,7 @@ export function ClientPicker({ clients, defaultClientId }: { clients: ClientOpti
   // Cliente existente elegido.
   if (selected) {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-brand/40 bg-ice px-3 py-2">
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-brand/40 bg-ice px-3 py-2">
         <input type="hidden" name="clientId" value={selected.id} />
         <span className="flex min-w-0 items-center gap-2.5">
           <Avatar name={selected.name} />
@@ -99,7 +100,7 @@ export function ClientPicker({ clients, defaultClientId }: { clients: ClientOpti
   // Cliente nuevo: nombre + contacto opcional.
   if (creating !== null) {
     return (
-      <div className="flex flex-col gap-2.5 rounded-lg border border-brand/40 bg-ice p-3">
+      <div className="flex flex-col gap-2.5 rounded-xl border border-brand/40 bg-ice p-3">
         <div className="flex items-center justify-between gap-3">
           <span className="text-xs font-medium uppercase tracking-wide text-brand-strong">Cliente nuevo</span>
           <button type="button" onClick={reset} className="text-xs font-medium text-muted hover:text-ink">
@@ -194,13 +195,5 @@ export function ClientPicker({ clients, defaultClientId }: { clients: ClientOpti
 }
 
 function Avatar({ name }: { name: string }) {
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join("");
-  return (
-    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand/15 text-[10px] font-semibold text-brand-strong">{initials || "?"}</span>
-  );
+  return <BaseAvatar name={name} color={colorFor(name)} size={24} />;
 }

@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { CURRENCIES, PAYMENT_METHODS, type Currency, type PaymentMethod } from "@/db/schema";
 import { formatMoney, parseMoneyToCents, paymentMethodLabel } from "@/lib/format";
+import { Avatar } from "./avatar";
 import { Field, inputClass } from "./ui";
 
-type Person = { id: number; name: string };
+type Person = { id: number; name: string; color?: string | null };
 type ShareDetail = { currency: string; date: string; method: string };
 export type InitialShare = { userId: number; amountCents: number; currency?: Currency | null; date?: string | null; method?: PaymentMethod | null };
 
@@ -116,7 +117,7 @@ export function PaymentSplitFields({
 
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-medium uppercase tracking-wide text-muted">¿A quién le corresponde?</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">¿A quién le corresponde?</span>
           {manual && (
             <button type="button" onClick={() => setManual(false)} className="text-xs text-brand-strong hover:text-ink">
               Repartir en partes iguales
@@ -131,10 +132,11 @@ export function PaymentSplitFields({
               const on = checked.includes(p.id);
               const d = detailOf(p.id);
               return (
-                <li key={p.id} className={`flex flex-col gap-1.5 rounded-lg border py-1.5 pl-3 pr-1.5 transition ${on ? "border-brand/40 bg-ice" : "border-line"}`}>
+                <li key={p.id} className={`flex flex-col gap-1.5 rounded-xl border py-1.5 pl-3 pr-1.5 transition ${on ? "border-brand/40 bg-ice" : "border-line"}`}>
                   <div className="flex items-center gap-2">
                     <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 whitespace-nowrap text-sm text-ink">
                       <input type="checkbox" name={`share_${p.id}`} checked={on} onChange={() => toggle(p.id)} className="h-4 w-4 accent-[var(--color-brand)]" />
+                      <Avatar name={p.name} color={p.color} size={24} />
                       {p.name}
                     </label>
                     {on && (

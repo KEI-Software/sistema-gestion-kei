@@ -2,10 +2,10 @@ import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
 export const inputClass =
-  "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20";
+  "w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-sm text-ink placeholder:text-faint outline-none transition hover:border-line-strong focus:border-brand focus:bg-surface focus:ring-2 focus:ring-brand/20";
 
 const buttonBase =
-  "inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:opacity-50 disabled:pointer-events-none";
+  "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition disabled:opacity-50 disabled:pointer-events-none";
 export const buttonVariants = {
   primary: `${buttonBase} bg-brand text-white shadow-sm hover:bg-brand-hover`,
   secondary: `${buttonBase} border border-line bg-surface text-ink hover:bg-ice`,
@@ -24,7 +24,7 @@ export function LinkButton({
 export function Field({ label, hint, children, className = "" }: { label: string; hint?: string; children: ReactNode; className?: string }) {
   return (
     <label className={`flex flex-col gap-1.5 ${className}`}>
-      <span className="text-xs font-medium uppercase tracking-wide text-muted">{label}</span>
+      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{label}</span>
       {children}
       {hint && <span className="text-xs text-muted">{hint}</span>}
     </label>
@@ -53,6 +53,27 @@ export function Select({ options, ...props }: ComponentProps<"select"> & { optio
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <div className={`rounded-card border border-line bg-surface shadow-card ${className}`}>{children}</div>;
+}
+
+/** Tarjeta para formularios: barra de color arriba y cuerpo con aire. */
+export function FormCard({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <Card className={`overflow-hidden ${className}`}>
+      <div className="h-1" style={{ backgroundImage: "linear-gradient(90deg, #3f7dff, #2a52d6)" }} />
+      <div className="p-6 sm:p-7">{children}</div>
+    </Card>
+  );
+}
+
+/** Bloque de un formulario: título, bajada y campos en grilla de dos columnas. */
+export function FormSection({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+  return (
+    <section className="border-t border-line pt-6 first:border-0 first:pt-0">
+      <h3 className="font-display text-base font-bold text-ink">{title}</h3>
+      {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">{children}</div>
+    </section>
+  );
 }
 
 export function CardHeader({ title, action }: { title: string; action?: ReactNode }) {

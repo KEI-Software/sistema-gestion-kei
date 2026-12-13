@@ -5,7 +5,7 @@ import { addPaymentWithProject } from "@/lib/actions";
 import { ActionForm } from "@/components/action-form";
 import { ProjectPaymentFields } from "@/components/project-payment-fields";
 import { PaymentCommonFields } from "@/components/payment-common-fields";
-import { Card, EmptyState, LinkButton, PageHeader } from "@/components/ui";
+import { FormCard, EmptyState, LinkButton, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Nuevo pago" };
 
@@ -17,18 +17,18 @@ export default async function NewPaymentPage({ searchParams }: PageProps<"/pagos
   return (
     <>
       <PageHeader title="Nuevo pago" back={{ href: "/pagos", label: "Pagos" }} />
-      <Card className="max-w-xl p-6">
+      <FormCard className="max-w-xl">
         {projectOptions.length === 0 ? (
           <EmptyState title="Primero necesitás crear un proyecto">
             <LinkButton href="/proyectos/nuevo">Nuevo proyecto</LinkButton>
           </EmptyState>
         ) : (
-          <ActionForm action={addPaymentWithProject} submitLabel="Registrar pago">
+          <ActionForm action={addPaymentWithProject} cancelHref="/pagos" submitLabel="Registrar pago">
             <ProjectPaymentFields projects={projectOptions} people={people} initialProjectId={proyecto} />
             <PaymentCommonFields />
           </ActionForm>
         )}
-      </Card>
+      </FormCard>
     </>
   );
 }

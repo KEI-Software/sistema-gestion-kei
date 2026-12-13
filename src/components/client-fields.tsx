@@ -1,30 +1,36 @@
 import type { Client } from "@/db/schema";
-import { Field, Input, Textarea } from "./ui";
+import { Field, FormSection, Input, Textarea } from "./ui";
 
 export function ClientFields({ client }: { client?: Client }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Field label="Cliente / Empresa *" className="sm:col-span-2">
-        <Input name="name" required defaultValue={client?.name} placeholder="Ej: Fidalgo Studio" />
-      </Field>
-      <Field label="Persona de contacto">
-        <Input name="contactName" defaultValue={client?.contactName ?? ""} placeholder="Nombre y apellido" />
-      </Field>
-      <Field label="Email">
-        <Input name="email" type="email" defaultValue={client?.email ?? ""} placeholder="contacto@empresa.com" />
-      </Field>
-      <Field label="Teléfono / WhatsApp">
-        <Input name="phone" defaultValue={client?.phone ?? ""} placeholder="+54 9 11 1234-5678" />
-      </Field>
-      <Field label="Sitio web / Instagram">
-        <Input name="website" defaultValue={client?.website ?? ""} placeholder="empresa.com" />
-      </Field>
-      <Field label="Ubicación" className="sm:col-span-2">
-        <Input name="location" defaultValue={client?.location ?? ""} placeholder="Ciudad, país" />
-      </Field>
-      <Field label="Notas" className="sm:col-span-2">
-        <Textarea name="notes" defaultValue={client?.notes ?? ""} placeholder="Cómo llegó, preferencias, datos de facturación…" />
-      </Field>
+    <div className="flex flex-col gap-6">
+      <FormSection title="Cliente" description="Quién es: una empresa o una persona.">
+        <Field label="Cliente / Empresa *" className="sm:col-span-2">
+          <Input name="name" required defaultValue={client?.name} placeholder="Ej: Fidalgo Studio" />
+        </Field>
+        <Field label="Ubicación" className="sm:col-span-2">
+          <Input name="location" defaultValue={client?.location ?? ""} placeholder="Ciudad, país" />
+        </Field>
+      </FormSection>
+      <FormSection title="Contacto" description="Con quién hablamos y por dónde.">
+        <Field label="Persona de contacto">
+          <Input name="contactName" defaultValue={client?.contactName ?? ""} placeholder="Nombre y apellido" />
+        </Field>
+        <Field label="Email">
+          <Input name="email" type="email" defaultValue={client?.email ?? ""} placeholder="contacto@empresa.com" />
+        </Field>
+        <Field label="Teléfono / WhatsApp">
+          <Input name="phone" defaultValue={client?.phone ?? ""} placeholder="+54 9 11 1234-5678" />
+        </Field>
+        <Field label="Sitio web / Instagram">
+          <Input name="website" defaultValue={client?.website ?? ""} placeholder="empresa.com" />
+        </Field>
+      </FormSection>
+      <FormSection title="Notas" description="Lo que conviene recordar de este cliente.">
+        <Field label="Notas" className="sm:col-span-2">
+          <Textarea name="notes" defaultValue={client?.notes ?? ""} placeholder="Cómo llegó, preferencias, datos de facturación…" />
+        </Field>
+      </FormSection>
     </div>
   );
 }

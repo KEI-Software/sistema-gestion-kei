@@ -6,7 +6,7 @@ import { saveProfile } from "@/lib/actions";
 import { PROFILE_COLORS } from "@/db/schema";
 import { ActionForm } from "@/components/action-form";
 import { ProfileFields } from "@/components/profile-fields";
-import { Card, PageHeader } from "@/components/ui";
+import { FormCard, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Editar perfil" };
 
@@ -18,16 +18,16 @@ export default async function EditProfilePage({ params }: PageProps<"/equipo/[id
   return (
     <>
       <PageHeader title={`Editar perfil de ${member.name}`} back={{ href: "/equipo", label: "Equipo" }} />
-      <Card className="max-w-3xl p-6">
+      <FormCard className="max-w-3xl">
         {member.id !== me.id && (
           <p className="mb-4 rounded-lg border border-warning/25 bg-warning/10 px-3 py-2 text-sm text-warning">
             Estás editando el perfil de otra persona. Si cambiás su usuario, tiene que ingresar con el nuevo.
           </p>
         )}
-        <ActionForm action={saveProfile.bind(null, id)}>
+        <ActionForm action={saveProfile.bind(null, id)} cancelHref="/equipo">
           <ProfileFields profile={member} colors={PROFILE_COLORS} />
         </ActionForm>
-      </Card>
+      </FormCard>
     </>
   );
 }
