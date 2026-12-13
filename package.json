@@ -12,10 +12,13 @@
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
     "user:merge": "tsx --env-file-if-exists=.env.local scripts/merge-users.ts",
     "participant:add": "tsx --env-file-if-exists=.env.local scripts/add-participant.ts",
-    "db:studio": "tsx --env-file-if-exists=.env.local node_modules/drizzle-kit/bin.cjs studio"
+    "db:studio": "tsx --env-file-if-exists=.env.local node_modules/drizzle-kit/bin.cjs studio",
+    "test": "tsx --conditions=react-server --test tests/*.test.ts",
+    "mcp:check": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/mcp-check.ts"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@vercel/blob": "^2.9.0",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",

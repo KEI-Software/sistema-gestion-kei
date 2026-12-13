@@ -184,3 +184,40 @@ export type TeamMessage = typeof teamMessages.$inferSelect;
 export type Client = typeof clients.$inferSelect;
 export type Project = typeof projects.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
+
+/**
+ * Tokens personales para conectar Claude (MCP). Solo se guarda el hash (sha256): el token
+ * completo se muestra una única vez al crearlo. Cada token actúa como la persona que lo creó.
+ */
+export const apiTokens = sqliteTable(
+  "api_tokens",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    prefix: text("prefix").notNull(), // primeros caracteres, para reconocerlo en la lista
+    lastUsedAt: integer("last_used_at", { mode: "timestamp" }),
+    revokedAt: integer("revoked_at", { mode: "timestamp" }),
+    ...timestamps,
+  },
+  (t) => [index("api_tokens_user_idx").on(t.userId)],
+);
+
+/** Registro de lo que se hizo por MCP (escrituras y borrados), para saber quién cambió qué. */
+export const auditLog = sqliteTable(
+  "audit_log",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    tokenId: integer("token_id"),
+    tool: text("tool").notNull(),
+    args: text("args").notNull(), // JSON sin campos sensibles
+    ok: integer("ok", { mode: "boolean" }).notNull(),
+    error: text("error"),
+    ...timestamps,
+  },
+  (t) => [index("audit_log_created_idx").on(t.createdAt)],
+);
