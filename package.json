@@ -13,7 +13,6 @@
     "db:push": "tsx --env-file-if-exists=.env.local node_modules/drizzle-kit/bin.cjs push",
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
     "user:merge": "tsx --env-file-if-exists=.env.local scripts/merge-users.ts",
-    "user:merge:deploy": "tsx --env-file-if-exists=.env.local scripts/deploy-merge-users.ts",
     "participant:add": "tsx --env-file-if-exists=.env.local scripts/add-participant.ts",
     "db:studio": "tsx --env-file-if-exists=.env.local node_modules/drizzle-kit/bin.cjs studio",
     "test": "tsx --conditions=react-server --test tests/*.test.ts",
