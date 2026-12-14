@@ -1,0 +1,57 @@
+name: CI
+
+# Corre en cada push y en cada pull request: tipos, lint, tests, cobertura del MCP y build.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Base temporal y secreto de mentira: los tests y el build no tocan servicios reales.
+  DATABASE_URL: file:/tmp/kei-ci.db
+  AUTH_SECRET: ci-secret-ci-secret-ci-secret-ci-secret-1234
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  verificar:
+    name: Tipos, lint, tests y cobertura MCP
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tipos
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint:src
+      - name: Tests
+        run: npm test
+      - name: Cobertura del MCP (toda acción y tabla tiene su tool)
+        run: npm run mcp:check
+
+  build:
+    name: Build de Next.js
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Crear tablas en la base temporal (la build prerenderiza páginas que la consultan)
+        run: npm run db:push
+      - name: Build
+        run: npm run build

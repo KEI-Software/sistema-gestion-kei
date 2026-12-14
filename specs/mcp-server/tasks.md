@@ -71,7 +71,7 @@ Ordenadas por dependencia. Se tildan al completarse.
 
 ## Entrega (requiere tu OK explícito)
 
-- [ ] **T17 — Prueba manual con Claude Code** apuntando a la base local.
+- [x] **T17 — Prueba manual con Claude Code** apuntando a la base local.
   Depends on: T15
-- [ ] **T18 — Deploy a producción** (`gestion-kei`): commit, migración aditiva en Turso, verificar `/mcp` en la URL real; entregar URL y pasos para que cada integrante genere su token.
+- [x] **T18 — Deploy a producción** (`gestion-kei`): commit, migración aditiva en Turso, verificar `/mcp` en la URL real; entregar URL y pasos para que cada integrante genere su token.
   Depends on: T17
