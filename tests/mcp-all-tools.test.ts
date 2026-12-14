@@ -49,9 +49,9 @@ after(async () => {
 });
 
 describe("todas las tools", () => {
-  it("el catálogo tiene las 28 tools esperadas", async () => {
+  it("el catálogo tiene las 31 tools esperadas", async () => {
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 28);
+    assert.equal(tools.length, 31);
   });
 
   it("ninguna tool responde 'Error interno' ante ids inexistentes o argumentos de tipo incorrecto", async () => {
@@ -88,6 +88,22 @@ describe("todas las tools", () => {
     assert.equal((await call("clients_get", { id: 424242 })).isError, true);
     assert.ok(!(await call("clients_delete", { id: a.json.id, confirm: true })).isError);
     assert.equal((await call("clients_get", { id: a.json.id })).isError, true);
+  });
+
+  it("gastos: alta, listado del mes, edición y borrado con confirmación", async () => {
+    const a = await call("expenses_save", { date: "2031-05-10", concept: "Hosting", category: "software", amount: "1.000,50", currency: "USD" });
+    assert.ok(!a.isError, a.text);
+    const list = await call("expenses_list", { month: "2031-05" });
+    assert.ok(!list.isError, list.text);
+    assert.equal(list.json.expenses.length, 1);
+    assert.equal(list.json.spent.USD.cents, 100050);
+    assert.equal((await call("expenses_list", { month: "2031-05", category: "marketing" })).json.expenses.length, 0);
+    assert.ok(!(await call("expenses_save", { id: a.json.id, amount: 20 })).isError);
+    assert.equal((await call("expenses_list", { month: "2031-05" })).json.spent.USD.cents, 2000);
+    assert.equal((await call("expenses_save", { concept: "sin fecha ni monto" })).isError, true);
+    assert.equal((await call("expenses_delete", { id: a.json.id })).isError, true); // sin confirm
+    assert.ok(!(await call("expenses_delete", { id: a.json.id, confirm: true })).isError);
+    assert.equal((await call("expenses_delete", { id: a.json.id, confirm: true })).isError, true);
   });
 
   it("proyectos: ciclo completo con estados, filtros y borrado", async () => {

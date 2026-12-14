@@ -121,6 +121,25 @@ export const payments = sqliteTable(
   (t) => [index("payments_project_idx").on(t.projectId)],
 );
 
+export const EXPENSE_CATEGORIES = ["software", "marketing", "servicios", "impuestos", "otros"] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+/** Gastos de la empresa (no pertenecen a un proyecto). */
+export const expenses = sqliteTable(
+  "expenses",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    date: text("date").notNull(), // YYYY-MM-DD
+    concept: text("concept").notNull(),
+    category: text("category", { enum: EXPENSE_CATEGORIES }).notNull().default("otros"),
+    amountCents: integer("amount_cents").notNull(),
+    currency: text("currency", { enum: CURRENCIES }).notNull().default("ARS"),
+    createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [index("expenses_date_idx").on(t.date)],
+);
+
 /** Quiénes participan en cada proyecto. */
 export const projectMembers = sqliteTable(
   "project_members",

@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, desc, gt, eq, inArray, sql, type SQL } from "drizzle-orm";
-import { db, clients, payments, projects, users, projectMembers, paymentShares, projectFiles, teamMessages, type Currency, type PaymentMethod, type PaymentStatus, type ProjectStatus } from "@/db";
+import { db, clients, expenses, payments, projects, users, projectMembers, paymentShares, projectFiles, teamMessages, type Currency, type ExpenseCategory, type PaymentMethod, type PaymentStatus, type ProjectStatus } from "@/db";
 
 // En subconsultas correlacionadas, drizzle omite el prefijo de tabla en selects de una sola tabla y la
 // columna se resolvería contra la tabla interna. Por eso las referencias externas van calificadas a mano.
@@ -205,6 +205,41 @@ export async function getDashboard(monthPrefix: string) {
     recent,
     active,
   };
+}
+
+// ---------- Gastos ----------
+
+/** Gastos de un mes (YYYY-MM) con lo gastado, lo cobrado y el resultado por moneda. */
+export async function getExpensesMonth(monthPrefix: string, category?: ExpenseCategory) {
+  const monthLike = sql`${expenses.date} like ${monthPrefix + "%"}`;
+  const rows = await db
+    .select({
+      id: expenses.id,
+      date: expenses.date,
+      concept: expenses.concept,
+      category: expenses.category,
+      amountCents: expenses.amountCents,
+      currency: expenses.currency,
+      createdByName: users.name,
+    })
+    .from(expenses)
+    .leftJoin(users, eq(users.id, expenses.createdById))
+    .where(category ? and(monthLike, eq(expenses.category, category)) : monthLike)
+    .orderBy(desc(expenses.date), desc(expenses.id));
+
+  const collectedRows = await db
+    .select({ currency: projects.currency, total: sql<number>`sum(${payments.amountCents})` })
+    .from(payments)
+    .innerJoin(projects, eq(projects.id, payments.projectId))
+    .where(and(eq(payments.status, "cobrado"), sql`${payments.date} like ${monthPrefix + "%"}`))
+    .groupBy(projects.currency);
+
+  const spent: MoneyByCurrency = {};
+  for (const r of rows) spent[r.currency] = (spent[r.currency] ?? 0) + r.amountCents;
+  const collected: MoneyByCurrency = Object.fromEntries(collectedRows.map((r) => [r.currency, Number(r.total)]));
+  const result: MoneyByCurrency = {};
+  for (const c of new Set([...Object.keys(spent), ...Object.keys(collected)]) as Set<Currency>) result[c] = (collected[c] ?? 0) - (spent[c] ?? 0);
+  return { rows, spent, collected, result };
 }
 
 // ---------- Participantes y reparto ----------

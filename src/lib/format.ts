@@ -1,4 +1,4 @@
-import type { Currency, PaymentMethod, PaymentStatus, ProjectStatus } from "@/db/schema";
+import type { Currency, ExpenseCategory, PaymentMethod, PaymentStatus, ProjectStatus } from "@/db/schema";
 
 export function formatMoney(cents: number, currency: Currency | string) {
   return new Intl.NumberFormat("es-AR", {
@@ -92,4 +92,12 @@ export const paymentStatusLabel: Record<PaymentStatus, string> = {
 export const paymentStatusTone: Record<PaymentStatus, string> = {
   cobrado: "bg-success/10 text-success ring-success/25",
   pendiente: "bg-warning/10 text-warning ring-warning/25",
+};
+
+export const expenseCategoryLabel: Record<ExpenseCategory, string> = {
+  software: "Software y hosting",
+  marketing: "Marketing",
+  servicios: "Servicios",
+  impuestos: "Impuestos",
+  otros: "Otros",
 };

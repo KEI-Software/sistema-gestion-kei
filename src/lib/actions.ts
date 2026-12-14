@@ -13,6 +13,7 @@ import * as clientsSvc from "@/server/services/clients";
 import * as projectsSvc from "@/server/services/projects";
 import * as paymentsSvc from "@/server/services/payments";
 import * as chatSvc from "@/server/services/chat";
+import * as expensesSvc from "@/server/services/expenses";
 import * as tokensSvc from "@/server/services/tokens";
 
 export type FormState = { error?: string; ok?: string } | undefined;
@@ -190,6 +191,20 @@ export async function deleteClient(id: number) {
   await clientsSvc.deleteClient(await requireUser(), id);
   revalidatePath("/", "layout");
   redirect("/clientes");
+}
+
+// ---------- Gastos ----------
+
+export async function saveExpense(_: FormState, formData: FormData): Promise<FormState> {
+  const res = await expensesSvc.saveExpense(await requireUser(), null, fields(formData));
+  if (!res.ok) return { error: res.error };
+  revalidatePath("/gastos");
+  return { ok: "Gasto guardado" };
+}
+
+export async function deleteExpense(id: number) {
+  await expensesSvc.deleteExpense(await requireUser(), id);
+  revalidatePath("/gastos");
 }
 
 // ---------- Proyectos ----------
