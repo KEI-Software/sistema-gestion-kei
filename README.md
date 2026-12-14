@@ -84,7 +84,12 @@ Seguridad: los borrados piden `confirm: true` y explican qué se perdería; cada
 | `npm run user:merge -- <sobra> <queda> [--apply]` | Une dos usuarios duplicados (simula primero; con `--apply` ejecuta) |
 | `npm test` | Tests de servicios y del MCP (base temporal) |
 | `npm run mcp:check` | Verifica que todo el sistema tenga tools MCP |
+| `npm run verify` | Lo mismo que corre el CI: tipos, lint, tests y cobertura del MCP |
 | `npm run db:studio` | Abre Drizzle Studio para ver/editar la base |
+
+## CI
+
+Cada push y cada pull request corren `.github/workflows/ci.yml` en GitHub Actions: tipos, lint, tests (servicios, consultas y las 28 tools del MCP contra una base temporal), cobertura del MCP y `next build`. No usan servicios reales. Antes de pushear alcanza con correr `npm run verify`.
 
 ## Estructura
 

@@ -2,8 +2,12 @@ import "server-only";
 import { and, asc, desc, gt, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db, clients, payments, projects, users, projectMembers, paymentShares, projectFiles, teamMessages, type Currency, type PaymentMethod, type PaymentStatus, type ProjectStatus } from "@/db";
 
-const paidSum = sql<number>`coalesce((select sum(${payments.amountCents}) from ${payments} where ${payments.projectId} = ${projects.id} and ${payments.status} = 'cobrado'), 0)`;
-const pendingSum = sql<number>`coalesce((select sum(${payments.amountCents}) from ${payments} where ${payments.projectId} = ${projects.id} and ${payments.status} = 'pendiente'), 0)`;
+// En subconsultas correlacionadas, drizzle omite el prefijo de tabla en selects de una sola tabla y la
+// columna se resolvería contra la tabla interna. Por eso las referencias externas van calificadas a mano.
+const outerProjectId = sql.raw('"projects"."id"');
+const outerClientId = sql.raw('"clients"."id"');
+const paidSum = sql<number>`coalesce((select sum(${payments.amountCents}) from ${payments} where ${payments.projectId} = ${outerProjectId} and ${payments.status} = 'cobrado'), 0)`;
+const pendingSum = sql<number>`coalesce((select sum(${payments.amountCents}) from ${payments} where ${payments.projectId} = ${outerProjectId} and ${payments.status} = 'pendiente'), 0)`;
 
 export async function listClients() {
   return db
@@ -13,8 +17,8 @@ export async function listClients() {
       contactName: clients.contactName,
       email: clients.email,
       phone: clients.phone,
-      projectCount: sql<number>`(select count(*) from ${projects} where ${projects.clientId} = ${clients.id})`,
-      activeCount: sql<number>`(select count(*) from ${projects} where ${projects.clientId} = ${clients.id} and ${projects.status} = 'en_curso')`,
+      projectCount: sql<number>`(select count(*) from ${projects} where ${projects.clientId} = ${outerClientId})`,
+      activeCount: sql<number>`(select count(*) from ${projects} where ${projects.clientId} = ${outerClientId} and ${projects.status} = 'en_curso')`,
     })
     .from(clients)
     .orderBy(asc(clients.name));

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { PROJECT_FILE_KINDS } from "@/db/schema";
-import { db, projectFiles } from "@/db";
+import { db, projectFiles, projects } from "@/db";
 import { and, eq } from "drizzle-orm";
 import { listProjectFiles } from "@/lib/queries";
 import * as svc from "@/server/services/files";
@@ -19,7 +19,11 @@ export const fileTools = [
     description: "Presupuestos, contratos y otros archivos adjuntos (solo metadatos).",
     kind: "read",
     input: { projectId },
-    run: async (a) => ok(await listProjectFiles(a.projectId)),
+    run: async (a) => {
+      const project = await db.select({ id: projects.id }).from(projects).where(eq(projects.id, a.projectId)).get();
+      if (!project) return fail("Ese proyecto no existe");
+      return ok(await listProjectFiles(a.projectId));
+    },
   }),
   defineTool({
     name: "project_files_get",
