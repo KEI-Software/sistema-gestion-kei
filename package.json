@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "lint:src": "eslint src tests scripts",
     "setup": "tsx scripts/setup-env.ts",
     "db:push": "tsx --env-file-if-exists=.env.local node_modules/drizzle-kit/bin.cjs push",
