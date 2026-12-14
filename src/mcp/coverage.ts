@@ -35,6 +35,9 @@ export const ACTION_COVERAGE: Record<string, string | Excluded> = {
   setPaymentStatus: "payments_set_status",
   markPaymentCollected: "payments_set_status",
   deletePayment: "payments_delete",
+  // Gastos
+  saveExpense: "expenses_save",
+  deleteExpense: "expenses_delete",
   // Adjuntos
   uploadProjectFile: "project_files_upload",
   deleteProjectFile: "project_files_delete",
@@ -49,6 +52,7 @@ export const TABLE_COVERAGE: Record<string, string[] | Excluded> = {
   project_members: ["projects_save"],
   payments: ["payments_list", "payments_get", "payments_add", "payments_update", "payments_set_status", "payments_create_installments", "payments_delete"],
   payment_shares: ["payments_add", "payments_update", "payments_totals_by_participant"],
+  expenses: ["expenses_list", "expenses_save", "expenses_delete"],
   project_files: ["project_files_list", "project_files_get", "project_files_upload", "project_files_delete"],
   api_tokens: { excluded: "Credenciales: se gestionan solo desde la web" },
   audit_log: { excluded: "Registro interno del propio MCP" },

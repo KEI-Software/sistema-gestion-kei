@@ -47,6 +47,7 @@ npm run dev       # http://localhost:3000
   el equivalente (USD ↔ ARS). En Editar se puede escribir la cotización a mano (si Ámbito no responde se usa dolarapi.com como respaldo, y si
   fallan las dos el cobro se registra igual y queda "Sin cotización"). Al volver a pendiente se borra. Código: `src/lib/dollar.ts`.
 - **Pagos**: se registran desde cada proyecto, como *cobrado* o *pendiente* (cuotas a cobrar). Listado general con filtros.
+- **Gastos**: pestaña única y minimalista, con alta inline y vista por mes: gastos, cobrado y resultado por moneda (sin mezclar USD y ARS).
 
 ## MCP: manejar el sistema desde Claude
 
@@ -61,7 +62,7 @@ El sistema expone un servidor MCP en `/mcp` (Streamable HTTP, sin sesión). Cada
    (los conectores web de claude.ai piden OAuth, que todavía no está implementado).
 3. Pedile a Claude que corra `describe_system`: explica el modelo, los valores válidos y las tools.
 
-Qué se puede hacer: ver el resumen y el dólar; crear/editar/borrar clientes, proyectos (con participantes), pagos (con reparto y cotización), cuotas, adjuntos (hasta 2,5 MB) y mensajes propios del chat; consultar el equipo.
+Qué se puede hacer: ver el resumen y el dólar; crear/editar/borrar clientes, proyectos (con participantes), pagos (con reparto y cotización), cuotas, gastos, adjuntos (hasta 2,5 MB) y mensajes propios del chat; consultar el equipo.
 **No** se pueden editar perfiles ni datos de las personas del equipo, contraseñas ni tokens (solo desde la web).
 
 Seguridad: los borrados piden `confirm: true` y explican qué se perdería; cada escritura queda en la tabla `audit_log` (quién, qué tool, argumentos sin secretos); los tokens se guardan hasheados y se revocan desde Mi cuenta.
@@ -89,14 +90,14 @@ Seguridad: los borrados piden `confirm: true` y explican qué se perdería; cada
 
 ## CI
 
-Cada push y cada pull request corren `.github/workflows/ci.yml` en GitHub Actions: tipos, lint, tests (servicios, consultas y las 28 tools del MCP contra una base temporal), cobertura del MCP y `next build`. No usan servicios reales. Antes de pushear alcanza con correr `npm run verify`.
+Cada push y cada pull request corren `.github/workflows/ci.yml` en GitHub Actions: tipos, lint, tests (servicios, consultas y las 31 tools del MCP contra una base temporal), cobertura del MCP y `next build`. No usan servicios reales. Antes de pushear alcanza con correr `npm run verify`.
 
 ## Estructura
 
 ```
 src/
   app/login/            pantalla de login
-  app/(app)/            páginas protegidas (resumen, clientes, proyectos, pagos, equipo, cuenta)
+  app/(app)/            páginas protegidas (resumen, clientes, proyectos, pagos, gastos, equipo, cuenta)
   components/           UI compartida
   db/schema.ts          tablas: users, clients, projects, payments, team_messages, api_tokens, audit_log…
   lib/actions.ts        server actions (login, CRUD)

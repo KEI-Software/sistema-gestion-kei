@@ -26,7 +26,7 @@ export const systemTools = [
         .filter((t) => !SKIP_TABLES.has(t.name) && t.name !== "users")
         .map((t) => ({ table: t.name, columns: t.columns.map((c) => `${c.name}: ${c.getSQLType()}${c.notNull ? "" : " (opcional)"}`) }));
       return ok({
-        about: "Sistema interno de KEI Software: clientes, proyectos, pagos (cobrados y pendientes/cuotas), equipo y chat del equipo.",
+        about: "Sistema interno de KEI Software: clientes, proyectos, pagos (cobrados y pendientes/cuotas), gastos de la empresa, equipo y chat del equipo.",
         you: ctx.actor.name,
         conventions: [
           "Los montos se mandan en unidades (1500.50 o '1.500,50') y se guardan en centavos. La moneda la define el proyecto (USD o ARS).",

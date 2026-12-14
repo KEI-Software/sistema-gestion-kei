@@ -8,6 +8,7 @@ const links = [
   { href: "/clientes", label: "Clientes", icon: "◉" },
   { href: "/proyectos", label: "Proyectos", icon: "▤" },
   { href: "/pagos", label: "Pagos", icon: "$" },
+  { href: "/gastos", label: "Gastos", icon: "−" },
   { href: "/equipo", label: "Equipo", icon: "☺" },
 ];
 
