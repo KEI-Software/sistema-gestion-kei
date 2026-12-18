@@ -116,10 +116,37 @@ export const payments = sqliteTable(
     // Queda fijo en el pago; null mientras esté pendiente o si no se pudo obtener.
     usdRateCents: integer("usd_rate_cents"),
     usdRateAt: integer("usd_rate_at", { mode: "timestamp" }),
+    // Mes (YYYY-MM) si es un cobro generado por el mantenimiento mensual; null = pago común.
+    maintenanceMonth: text("maintenance_month"),
     ...timestamps,
   },
-  (t) => [index("payments_project_idx").on(t.projectId)],
+  (t) => [
+    index("payments_project_idx").on(t.projectId),
+    // Un solo cobro de mantenimiento por mes y proyecto (los NULL no chocan entre sí).
+    uniqueIndex("payments_project_maintenance_idx").on(t.projectId, t.maintenanceMonth),
+  ],
 );
+
+export const MAINTENANCE_STATUSES = ["activo", "pausado"] as const;
+export type MaintenanceStatus = (typeof MAINTENANCE_STATUSES)[number];
+
+/** Mantenimiento mensual de un proyecto: genera un pago pendiente por mes. Uno por proyecto. */
+export const maintenancePlans = sqliteTable("maintenance_plans", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  projectId: integer("project_id")
+    .notNull()
+    .unique()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  amountCents: integer("amount_cents").notNull(), // por mes, en la moneda del proyecto
+  dayOfMonth: integer("day_of_month").notNull(), // 1..28
+  startMonth: text("start_month").notNull(), // YYYY-MM
+  status: text("status", { enum: MAINTENANCE_STATUSES }).notNull().default("activo"),
+  // Último mes (YYYY-MM) ya generado: así un mes borrado a mano no se vuelve a crear.
+  generatedThrough: text("generated_through"),
+  splitUserIds: text("split_user_ids").notNull().default("[]"), // JSON number[]
+  createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+  ...timestamps,
+});
 
 export const EXPENSE_CATEGORIES = ["software", "marketing", "servicios", "impuestos", "otros"] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
@@ -203,6 +230,7 @@ export type TeamMessage = typeof teamMessages.$inferSelect;
 export type Client = typeof clients.$inferSelect;
 export type Project = typeof projects.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
+export type MaintenancePlan = typeof maintenancePlans.$inferSelect;
 
 /**
  * Tokens personales para conectar Claude (MCP). Solo se guarda el hash (sha256): el token

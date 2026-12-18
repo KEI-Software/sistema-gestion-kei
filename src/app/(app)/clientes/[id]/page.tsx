@@ -85,7 +85,7 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
                   <Td><Link href={`/proyectos/${p.id}`} className="font-medium text-ink hover:underline">{p.name}</Link></Td>
                   <Td><StatusMenu value={p.status} options={PROJECT_STATUSES} labels={projectStatusLabel} tones={projectStatusTone} onChange={setProjectStatus.bind(null, p.id)} label="Estado del proyecto" /></Td>
                   <Td className="whitespace-nowrap tabular-nums text-body">
-                    {formatMoney(p.paidCents, p.currency)} <span className="text-muted">/ {formatMoney(p.budgetCents, p.currency)}</span>
+                    {formatMoney(p.devPaidCents, p.currency)} <span className="text-muted">/ {formatMoney(p.budgetCents, p.currency)}</span>
                   </Td>
                   <Td className="text-muted">{formatDate(p.dueDate)}</Td>
                 </tr>

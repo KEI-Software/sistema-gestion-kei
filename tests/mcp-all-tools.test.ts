@@ -49,9 +49,9 @@ after(async () => {
 });
 
 describe("todas las tools", () => {
-  it("el catálogo tiene las 31 tools esperadas", async () => {
+  it("el catálogo tiene las 35 tools esperadas", async () => {
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 31);
+    assert.equal(tools.length, 35);
   });
 
   it("ninguna tool responde 'Error interno' ante ids inexistentes o argumentos de tipo incorrecto", async () => {
@@ -104,6 +104,30 @@ describe("todas las tools", () => {
     assert.equal((await call("expenses_delete", { id: a.json.id })).isError, true); // sin confirm
     assert.ok(!(await call("expenses_delete", { id: a.json.id, confirm: true })).isError);
     assert.equal((await call("expenses_delete", { id: a.json.id, confirm: true })).isError, true);
+  });
+
+  it("mantenimiento mensual: alta, cobro del mes, pausa y baja con confirmación", async () => {
+    const { todayAR, addMonthsYM } = await import("@/server/services/maintenance");
+    const thisMonth = todayAR().slice(0, 7);
+    const c = await call("clients_save", { name: "Alfa SA" });
+    const p = await call("projects_save", { clientId: c.json.id, name: "Sistema Alfa", currency: "ARS", budget: 0 });
+    assert.equal((await call("maintenance_get", { projectId: p.json.id })).json.maintenance, null);
+    const save = await call("maintenance_save", { projectId: p.json.id, amount: 80000, dayOfMonth: 10, startMonth: addMonthsYM(thisMonth, -1) });
+    assert.ok(!save.isError, save.text);
+    const got = await call("maintenance_get", { projectId: p.json.id });
+    assert.equal(got.json.maintenance.amount.cents, 8_000_000);
+    assert.equal(got.json.maintenance.status, "activo");
+    const pays = await call("payments_list", { projectId: p.json.id });
+    assert.deepEqual(pays.json.map((x: { maintenanceMonth: string }) => x.maintenanceMonth).sort(), [addMonthsYM(thisMonth, -1), thisMonth]);
+    const proj = await call("projects_get", { id: p.json.id });
+    assert.equal(proj.json.maintenance.amount.cents, 8_000_000);
+    assert.equal((await call("maintenance_save", { projectId: p.json.id, amount: 0, dayOfMonth: 10, startMonth: thisMonth })).isError, true);
+    assert.ok(!(await call("maintenance_set_status", { projectId: p.json.id, status: "pausado" })).isError);
+    assert.equal((await call("maintenance_get", { projectId: p.json.id })).json.maintenance.status, "pausado");
+    assert.equal((await call("maintenance_delete", { projectId: p.json.id })).isError, true); // sin confirm
+    assert.ok(!(await call("maintenance_delete", { projectId: p.json.id, confirm: true })).isError);
+    assert.equal((await call("maintenance_get", { projectId: p.json.id })).json.maintenance, null);
+    assert.equal((await call("payments_list", { projectId: p.json.id })).json.length, 2); // los cobros quedan
   });
 
   it("proyectos: ciclo completo con estados, filtros y borrado", async () => {

@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { db, auditLog } from "@/db";
 import type { Actor, Result } from "@/server/result";
+import { syncMaintenanceChargesSafe } from "@/server/services/maintenance";
 
 /** read = solo consulta · write = crea o modifica · destructive = borra (exige confirm: true). */
 export type ToolKind = "read" | "write" | "destructive";
@@ -74,6 +75,7 @@ export async function runTool(tool: ToolDef, rawArgs: Record<string, unknown>, c
       if (!impact.ok) return reply(impact.error, true);
       return reply(`Falta confirmación. Esto borraría de forma permanente: ${impact.data}. Si es lo que querés, volvé a llamar a ${tool.name} con los mismos argumentos y confirm: true.`, true);
     }
+    await syncMaintenanceChargesSafe(); // los cobros mensuales del mes, antes de leer o escribir
     const res = await tool.run(args as never, ctx);
     if (tool.kind !== "read") await audit(tool, args, ctx, res.ok, res.ok ? undefined : res.error);
     return res.ok ? reply(res.data ?? { ok: true }) : reply(res.error, true);

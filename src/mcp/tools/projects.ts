@@ -5,6 +5,8 @@ import * as svc from "@/server/services/projects";
 import { fail, ok } from "@/server/result";
 import { defineTool } from "../define";
 import { money, paymentOut } from "../present";
+import { getMaintenance } from "@/server/services/maintenance";
+import { maintenanceOut } from "./maintenance";
 
 const id = z.number().int().positive().describe("Id del proyecto");
 const amount = z.union([z.string(), z.number()]);
@@ -39,6 +41,10 @@ export const projectTools = [
         ownerName: row.ownerName,
         paid: money(row.paidCents, cur),
         pending: money(row.pendingCents, cur),
+        // Lo que se descuenta del presupuesto (sin los cobros del mantenimiento mensual).
+        developmentPaid: money(row.devPaidCents, cur),
+        balance: money(Math.max(row.project.budgetCents - row.devPaidCents, 0), cur),
+        maintenance: maintenanceOut(await getMaintenance(a.id), cur),
         members,
         payments: pays.map((p) => ({ ...paymentOut(p), shares: (shares.get(p.id) ?? []).map((s) => ({ ...s, amount: money(s.amountCents, s.currency ?? cur) })) })),
         files,

@@ -60,7 +60,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/proyect
                 <Td><StatusMenu value={p.status} options={PROJECT_STATUSES} labels={projectStatusLabel} tones={projectStatusTone} onChange={setProjectStatus.bind(null, p.id)} label="Estado del proyecto" /></Td>
                 <Td className="text-muted">{p.ownerName ?? "—"}</Td>
                 <Td className="whitespace-nowrap tabular-nums text-body">
-                  {formatMoney(p.paidCents, p.currency)} <span className="text-muted">/ {formatMoney(p.budgetCents, p.currency)}</span>
+                  {formatMoney(p.devPaidCents, p.currency)} <span className="text-muted">/ {formatMoney(p.budgetCents, p.currency)}</span>
                 </Td>
                 <Td className="whitespace-nowrap text-muted">{formatDate(p.dueDate)}</Td>
               </tr>

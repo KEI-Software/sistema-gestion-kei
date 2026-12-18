@@ -12,6 +12,7 @@ import type { Actor } from "@/server/result";
 import * as clientsSvc from "@/server/services/clients";
 import * as projectsSvc from "@/server/services/projects";
 import * as paymentsSvc from "@/server/services/payments";
+import * as maintenanceSvc from "@/server/services/maintenance";
 import * as chatSvc from "@/server/services/chat";
 import * as expensesSvc from "@/server/services/expenses";
 import * as tokensSvc from "@/server/services/tokens";
@@ -314,6 +315,32 @@ export async function createInstallments(projectId: number, _: FormState, formDa
   if (!res.ok) return { error: res.error };
   revalidatePath("/", "layout");
   return { ok: `Se crearon ${count} ${count === 1 ? "cuota" : "cuotas"}` };
+}
+
+/** Crea o edita el mantenimiento mensual del proyecto. */
+export async function saveMaintenance(projectId: number, _: FormState, formData: FormData): Promise<FormState> {
+  const me = await requireUser();
+  const res = await maintenanceSvc.saveMaintenance(me, projectId, {
+    amount: String(formData.get("amount") ?? ""),
+    dayOfMonth: String(formData.get("dayOfMonth") ?? ""),
+    startMonth: String(formData.get("startMonth") ?? ""),
+    splitUserIds: formData.getAll("split").map(Number).filter((n) => Number.isInteger(n) && n > 0),
+  });
+  if (!res.ok) return { error: res.error };
+  revalidatePath("/", "layout");
+  return { ok: res.data.created ? "Mantenimiento creado" : "Mantenimiento actualizado" };
+}
+
+/** Pausa o reactiva el mantenimiento mensual. */
+export async function setMaintenanceStatus(projectId: number, status: string) {
+  await maintenanceSvc.setMaintenanceStatus(await requireUser(), projectId, status);
+  revalidatePath("/", "layout");
+}
+
+/** Da de baja el mantenimiento (los cobros ya generados quedan). */
+export async function deleteMaintenance(projectId: number) {
+  await maintenanceSvc.deleteMaintenance(await requireUser(), projectId);
+  revalidatePath("/", "layout");
 }
 
 /** Cambiar el estado de un proyecto desde el badge (StatusMenu). */

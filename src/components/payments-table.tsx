@@ -5,7 +5,7 @@ import { convertCents, formatDate, formatMoney, formatRate, paymentMethodLabel, 
 import type { ShareRow } from "@/lib/queries";
 import { ConfirmAction } from "./confirm-action";
 import { StatusMenu } from "./status-menu";
-import { Table, Td } from "./ui";
+import { Badge, Table, Td } from "./ui";
 
 export type PaymentRow = {
   id: number;
@@ -22,6 +22,8 @@ export type PaymentRow = {
   clientId: number;
   clientName: string;
   createdByName: string | null;
+  /** YYYY-MM si es un cobro del mantenimiento mensual. */
+  maintenanceMonth?: string | null;
 };
 
 export function PaymentsTable({ rows, shares, showProject = true }: { rows: PaymentRow[]; shares: Map<number, ShareRow[]>; showProject?: boolean }) {
@@ -39,7 +41,14 @@ export function PaymentsTable({ rows, shares, showProject = true }: { rows: Paym
               <Link href={`/clientes/${p.clientId}`} className="block text-xs text-muted hover:underline">{p.clientName}</Link>
             </Td>
           )}
-          <Td className="text-body">{p.concept ?? <span className="text-faint">—</span>}</Td>
+          <Td className="text-body">
+            {p.concept ?? <span className="text-faint">—</span>}
+            {p.maintenanceMonth && (
+              <span className="ml-2 align-middle">
+                <Badge tone="bg-brand/10 text-info ring-brand/30">Mantenimiento</Badge>
+              </span>
+            )}
+          </Td>
           <Td className="whitespace-nowrap text-muted">{paymentMethodLabel[p.method]}</Td>
           <Td>
             <StatusMenu value={p.status} options={PAYMENT_STATUSES} labels={paymentStatusLabel} tones={paymentStatusTone} onChange={setPaymentStatus.bind(null, p.id)} label="Estado del pago" />

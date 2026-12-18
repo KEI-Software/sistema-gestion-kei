@@ -2,7 +2,7 @@ import { z } from "zod";
 import { is } from "drizzle-orm";
 import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
 import * as schema from "@/db/schema";
-import { CURRENCIES, PAYMENT_METHODS, PAYMENT_STATUSES, PROJECT_FILE_KINDS, PROJECT_STATUSES, TEAM_SIZE } from "@/db/schema";
+import { CURRENCIES, MAINTENANCE_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES, PROJECT_FILE_KINDS, PROJECT_STATUSES, TEAM_SIZE } from "@/db/schema";
 import { getDashboard } from "@/lib/queries";
 import { fetchOfficialSellRate } from "@/lib/dollar";
 import { fail, ok } from "@/server/result";
@@ -26,12 +26,13 @@ export const systemTools = [
         .filter((t) => !SKIP_TABLES.has(t.name) && t.name !== "users")
         .map((t) => ({ table: t.name, columns: t.columns.map((c) => `${c.name}: ${c.getSQLType()}${c.notNull ? "" : " (opcional)"}`) }));
       return ok({
-        about: "Sistema interno de KEI Software: clientes, proyectos, pagos (cobrados y pendientes/cuotas), gastos de la empresa, equipo y chat del equipo.",
+        about: "Sistema interno de KEI Software: clientes, proyectos, pagos (cobrados y pendientes/cuotas), mantenimiento mensual, gastos de la empresa, equipo y chat del equipo.",
         you: ctx.actor.name,
         conventions: [
           "Los montos se mandan en unidades (1500.50 o '1.500,50') y se guardan en centavos. La moneda la define el proyecto (USD o ARS).",
           "Fechas siempre YYYY-MM-DD.",
           "Al crear/editar, los campos ausentes no se tocan; null o '' vacían el campo.",
+          "Un proyecto puede tener un mantenimiento mensual (maintenance_*): genera solo un pago pendiente por mes (maintenanceMonth = YYYY-MM). Esos cobros suman en cobrado/pendiente pero no descuentan del saldo del presupuesto.",
           "Un pago 'cobrado' guarda el dólar oficial venta de Ámbito del momento (cotización fija en el pago).",
           "Las tools que borran piden confirm: true y borran en cascada (cliente → proyectos → pagos y adjuntos).",
           `El equipo es fijo (${TEAM_SIZE} personas) y sus perfiles no se editan por MCP: solo se consultan con team_list.`,
@@ -42,6 +43,7 @@ export const systemTools = [
           currency: CURRENCIES,
           paymentMethod: PAYMENT_METHODS,
           paymentStatus: PAYMENT_STATUSES,
+          maintenanceStatus: MAINTENANCE_STATUSES,
           projectFileKind: PROJECT_FILE_KINDS,
         },
         tables,

@@ -29,7 +29,7 @@ export function ProjectsBoard({ rows }: { rows: ProjectRow[] }) {
       columns={PROJECT_STATUSES.map((s) => ({ status: s, label: projectStatusLabel[s], dot: DOT[s] }))}
       onMove={setProjectStatus}
       cards={rows.map((p) => {
-        const pct = p.budgetCents > 0 ? Math.min(100, Math.round((p.paidCents / p.budgetCents) * 100)) : 0;
+        const pct = p.budgetCents > 0 ? Math.min(100, Math.round((p.devPaidCents / p.budgetCents) * 100)) : 0;
         const overdue = !!p.dueDate && p.dueDate < today && OPEN.includes(p.status);
         return {
           id: p.id,
@@ -60,7 +60,7 @@ export function ProjectsBoard({ rows }: { rows: ProjectRow[] }) {
               </Link>
               <div>
                 <div className="mb-1 flex items-baseline justify-between gap-2 text-[11px] tabular-nums">
-                  <span className="whitespace-nowrap text-ink">{formatMoney(p.paidCents, p.currency)}</span>
+                  <span className="whitespace-nowrap text-ink">{formatMoney(p.devPaidCents, p.currency)}</span>
                   <span className="whitespace-nowrap text-muted">/ {formatMoney(p.budgetCents, p.currency)}</span>
                 </div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-ice" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Cobrado">

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { syncMaintenanceChargesSafe } from "@/server/services/maintenance";
 import { getDashboard, getMyCollectedInMonth } from "@/lib/queries";
 import { requireUser } from "@/lib/auth";
 import { formatDate, formatMoney, paymentMethodLabel, todayISO } from "@/lib/format";
@@ -8,6 +9,7 @@ import { Avatar, colorFor } from "@/components/avatar";
 
 export default async function DashboardPage() {
   const user = await requireUser();
+  await syncMaintenanceChargesSafe(); // cobros del mantenimiento mensual que falten, antes de leer pagos
   const today = todayISO();
   const [d, myShare] = await Promise.all([getDashboard(today.slice(0, 7)), getMyCollectedInMonth(user.id, today.slice(0, 7))]);
   const monthName = new Date(`${today}T12:00:00`).toLocaleDateString("es-AR", { month: "long" });
@@ -72,7 +74,7 @@ export default async function DashboardPage() {
                       </p>
                     </div>
                     <div className="text-right text-sm tabular-nums">
-                      <span className="font-medium text-ink">{formatMoney(p.paidCents, p.currency)}</span>
+                      <span className="font-medium text-ink">{formatMoney(p.devPaidCents, p.currency)}</span>
                       <span className="text-muted"> / {formatMoney(p.budgetCents, p.currency)}</span>
                     </div>
                   </Link>

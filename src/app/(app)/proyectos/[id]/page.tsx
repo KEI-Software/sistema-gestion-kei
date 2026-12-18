@@ -16,26 +16,31 @@ import { PaymentSplitFields } from "@/components/payment-split-fields";
 import { ParticipantTotalsList } from "@/components/participant-totals";
 import { ProjectFiles } from "@/components/project-files";
 import { InstallmentPlanner } from "@/components/installment-planner";
-import { createInstallments } from "@/lib/actions";
+import { createInstallments, deleteMaintenance, saveMaintenance, setMaintenanceStatus } from "@/lib/actions";
+import { MaintenanceCard } from "@/components/maintenance-card";
+import { getMaintenance, syncMaintenanceChargesSafe } from "@/server/services/maintenance";
 import { Card, CardHeader, EmptyState, Field, Input, LinkButton, PageHeader, Select, StatCard } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Proyecto" };
 
 export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]">) {
   await requireUser();
+  await syncMaintenanceChargesSafe(); // cobros del mantenimiento mensual que falten, antes de leer pagos
   const id = Number((await params).id);
   const row = Number.isInteger(id) ? await getProject(id) : undefined;
   if (!row) notFound();
-  const { project: p, clientName, ownerName, paidCents, pendingCents } = row;
-  const [paymentRows, members, people, totals, files] = await Promise.all([
+  const { project: p, clientName, ownerName, paidCents, pendingCents, devPaidCents, devPendingCents } = row;
+  const [paymentRows, members, people, totals, files, maintenance] = await Promise.all([
     listPayments({ projectId: id }),
     listProjectMembers(id),
     listUsers(),
     getParticipantTotals({ projectId: id }),
     listProjectFiles(id),
+    getMaintenance(id),
   ]);
   const shares = await getSharesByPayment(paymentRows.map((r) => r.id));
-  const balance = Math.max(p.budgetCents - paidCents, 0);
+  // El saldo es del precio del desarrollo: los cobros del mantenimiento mensual no lo descuentan.
+  const balance = Math.max(p.budgetCents - devPaidCents, 0);
 
   // Lo cobrado en la otra moneda, con el dólar de cada cobro (los que no tienen cotización no suman).
   const collected = paymentRows.filter((r) => r.status === "cobrado");
@@ -95,11 +100,21 @@ export default async function ProjectPage({ params }: PageProps<"/proyectos/[id]
 
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
+          <MaintenanceCard
+            plan={maintenance}
+            currency={p.currency}
+            people={people}
+            memberIds={members.map((m) => m.id)}
+            save={saveMaintenance.bind(null, id)}
+            pause={setMaintenanceStatus.bind(null, id, "pausado")}
+            resume={setMaintenanceStatus.bind(null, id, "activo")}
+            remove={deleteMaintenance.bind(null, id)}
+          />
           <InstallmentPlanner
             action={createInstallments.bind(null, id)}
             currency={p.currency}
             budgetCents={p.budgetCents}
-            alreadyPlannedCents={paidCents + pendingCents}
+            alreadyPlannedCents={devPaidCents + devPendingCents}
             people={people}
             memberIds={members.map((m) => m.id)}
             startOpen={paymentRows.length === 0}

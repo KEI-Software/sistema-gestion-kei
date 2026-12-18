@@ -8,6 +8,9 @@ const outerProjectId = sql.raw('"projects"."id"');
 const outerClientId = sql.raw('"clients"."id"');
 const paidSum = sql<number>`coalesce((select sum(${payments.amountCents}) from ${payments} where ${payments.projectId} = ${outerProjectId} and ${payments.status} = 'cobrado'), 0)`;
 const pendingSum = sql<number>`coalesce((select sum(${payments.amountCents}) from ${payments} where ${payments.projectId} = ${outerProjectId} and ${payments.status} = 'pendiente'), 0)`;
+// Solo el desarrollo (sin los cobros de mantenimiento mensual): es lo que se descuenta del presupuesto.
+const devPaidSum = sql<number>`coalesce((select sum(${payments.amountCents}) from ${payments} where ${payments.projectId} = ${outerProjectId} and ${payments.status} = 'cobrado' and ${payments.maintenanceMonth} is null), 0)`;
+const devPendingSum = sql<number>`coalesce((select sum(${payments.amountCents}) from ${payments} where ${payments.projectId} = ${outerProjectId} and ${payments.status} = 'pendiente' and ${payments.maintenanceMonth} is null), 0)`;
 
 export async function listClients() {
   return db
@@ -108,6 +111,8 @@ export async function listProjects(filters: { status?: ProjectStatus; clientId?:
       ownerName: users.name,
       paidCents: paidSum,
       pendingCents: pendingSum,
+      devPaidCents: devPaidSum,
+      devPendingCents: devPendingSum,
     })
     .from(projects)
     .innerJoin(clients, eq(clients.id, projects.clientId))
@@ -127,6 +132,8 @@ export async function getProject(id: number) {
       ownerName: users.name,
       paidCents: paidSum,
       pendingCents: pendingSum,
+      devPaidCents: devPaidSum,
+      devPendingCents: devPendingSum,
     })
     .from(projects)
     .innerJoin(clients, eq(clients.id, projects.clientId))
@@ -150,6 +157,7 @@ export async function listPayments(filters: { projectId?: number; status?: Payme
       concept: payments.concept,
       usdRateCents: payments.usdRateCents,
       usdRateAt: payments.usdRateAt,
+      maintenanceMonth: payments.maintenanceMonth,
       projectId: projects.id,
       projectName: projects.name,
       currency: projects.currency,
@@ -185,7 +193,7 @@ export async function getDashboard(monthPrefix: string) {
 
   // Saldo por cobrar de proyectos activos/terminados: presupuesto - cobrado
   const balanceRows = await db
-    .select({ currency: projects.currency, total: sql<number>`sum(max(${projects.budgetCents} - ${paidSum}, 0))` })
+    .select({ currency: projects.currency, total: sql<number>`sum(max(${projects.budgetCents} - ${devPaidSum}, 0))` })
     .from(projects)
     .where(sql`${projects.status} in ('en_curso', 'pausado', 'terminado')`)
     .groupBy(projects.currency);

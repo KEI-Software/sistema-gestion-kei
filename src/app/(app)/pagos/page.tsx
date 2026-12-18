@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { syncMaintenanceChargesSafe } from "@/server/services/maintenance";
 import { requireUser } from "@/lib/auth";
 import { getParticipantTotals, getSharesByPayment, listPayments } from "@/lib/queries";
 import { CURRENCIES, PAYMENT_STATUSES, type Currency, type PaymentStatus } from "@/db/schema";
@@ -13,6 +14,7 @@ export const metadata: Metadata = { title: "Pagos" };
 
 export default async function PaymentsPage({ searchParams }: PageProps<"/pagos">) {
   await requireUser();
+  await syncMaintenanceChargesSafe(); // cobros del mantenimiento mensual que falten, antes de leer pagos
   const sp = await searchParams;
   // El tablero es la vista por defecto; la lista (con filtro por estado) queda en ?vista=lista.
   const list = sp.vista === "lista";
