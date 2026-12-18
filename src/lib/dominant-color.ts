@@ -30,18 +30,48 @@ export function dominantColor(pixels: Uint8ClampedArray): string | null {
   return `#${hex(best.r)}${hex(best.g)}${hex(best.b)}`;
 }
 
-/** Lee un archivo de imagen y devuelve su color principal (o null). Solo en el navegador. */
-export async function dominantColorOfFile(file: File): Promise<string | null> {
+/**
+ * Recorta el borde transparente o blanco de un logo (para que llene el círculo del avatar) y
+ * devuelve la imagen recortada como PNG, más su color principal. Solo en el navegador.
+ * Si no hay nada que recortar, devuelve el archivo original.
+ */
+export async function prepareLogo(file: File): Promise<{ file: File; color: string | null }> {
   const bitmap = await createImageBitmap(file);
-  const size = 64; // alcanza para el color y es instantáneo
-  const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
+  const max = 512; // suficiente para el avatar y el banner
+  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
   const w = Math.max(1, Math.round(bitmap.width * scale)), h = Math.max(1, Math.round(bitmap.height * scale));
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
+  if (!ctx) return { file, color: null };
   ctx.drawImage(bitmap, 0, 0, w, h);
   bitmap.close();
-  return dominantColor(ctx.getImageData(0, 0, w, h).data);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  const color = dominantColor(data);
+
+  // Caja que contiene todo lo que no es transparente ni casi blanco.
+  let top = h, left = w, right = -1, bottom = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (data[i + 3] < 16 || (data[i] > 245 && data[i + 1] > 245 && data[i + 2] > 245)) continue;
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      if (y > bottom) bottom = y;
+    }
+  }
+  if (right < 0) return { file, color };
+  const bw = right - left + 1, bh = bottom - top + 1;
+  if (bw > w * 0.92 && bh > h * 0.92 && file.size <= 2 * 1024 * 1024) return { file, color }; // casi sin borde
+  // Cuadrado con un margen chico alrededor del contenido.
+  const side = Math.round(Math.max(bw, bh) * 1.06);
+  const out = document.createElement("canvas");
+  out.width = side;
+  out.height = side;
+  out.getContext("2d")!.drawImage(canvas, left, top, bw, bh, Math.round((side - bw) / 2), Math.round((side - bh) / 2), bw, bh);
+  const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, "image/png"));
+  if (!blob) return { file, color };
+  return { file: new File([blob], file.name.replace(/\.\w+$/, "") + ".png", { type: "image/png" }), color };
 }

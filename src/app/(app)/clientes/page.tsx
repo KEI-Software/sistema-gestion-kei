@@ -48,8 +48,8 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clientes
               <Card key={c.id} className={`group relative overflow-hidden transition hover:-translate-y-0.5 hover:border-brand/40 ${lost ? "opacity-60" : ""}`}>
                 <ClientBanner color={color} logoUrl={logoUrl} />
                 <div className="px-5 pb-5">
-                  <div className="-mt-7 flex items-end justify-between">
-                    <Avatar name={c.name} color={color} size={56} ring src={logoUrl} />
+                  <div className="-mt-8 flex items-end justify-between">
+                    <Avatar name={c.name} color={color} size={64} ring src={logoUrl} />
                     <span className="mb-1 rounded-full bg-ice px-2.5 py-0.5 text-xs font-medium tabular-nums text-muted">
                       {c.projectCount} proyecto{c.projectCount === 1 ? "" : "s"}
                       {c.activeCount > 0 && <span className="text-success"> · {c.activeCount} en curso</span>}

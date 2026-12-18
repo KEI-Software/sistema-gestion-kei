@@ -6,17 +6,18 @@ export function initials(name: string) {
 /** Avatar con iniciales o, si hay `src`, la foto/logo (sobre fondo blanco, para logos con transparencia). */
 export function Avatar({ name, color, size = 40, ring = false, src }: { name: string; color?: string | null; size?: number; ring?: boolean; src?: string | null }) {
   if (src) {
+    // Círculo blanco sólido con el logo casi a tope (el margen va en px: un % se calcularía
+    // sobre el ancho del contenedor y achicaría el logo).
+    const pad = Math.max(2, Math.round(size * 0.08));
     return (
-      // eslint-disable-next-line @next/next/no-img-element -- imagen privada servida por una ruta propia
-      <img
-        src={src}
-        alt=""
+      <span
         aria-hidden
-        width={size}
-        height={size}
-        className={`inline-block shrink-0 select-none rounded-full bg-white object-contain p-[6%] ${ring ? "ring-4 ring-surface" : "ring-1 ring-line"}`}
-        style={{ width: size, height: size }}
-      />
+        className={`inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full ${ring ? "ring-4 ring-surface" : "ring-1 ring-line"}`}
+        style={{ width: size, height: size, padding: pad, backgroundColor: "#ffffff" }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- imagen privada servida por una ruta propia */}
+        <img src={src} alt="" className="block h-full w-full object-contain" />
+      </span>
     );
   }
   return (
@@ -63,11 +64,13 @@ export function ClientBanner({ color, logoUrl, className = "h-12" }: { color: st
     <div className={`relative overflow-hidden ${className}`} style={{ backgroundColor: `${color}26` }}>
       {logoUrl && (
         // eslint-disable-next-line @next/next/no-img-element -- imagen privada servida por una ruta propia
-        <img src={logoUrl} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-[2.5] object-cover opacity-70 blur-2xl saturate-150" />
+        <img src={logoUrl} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-150 object-cover opacity-100 blur-xl saturate-150" />
       )}
       <div
         className="absolute inset-0"
-        style={{ backgroundImage: `radial-gradient(120% 160% at 0% 0%, ${color}f2 0%, ${color}b3 40%, ${color}4d 75%, ${color}1a 100%)` }}
+        style={{ backgroundImage: logoUrl
+            ? `linear-gradient(120deg, ${color}b3 0%, ${color}66 50%, ${color}26 100%)`
+            : `radial-gradient(120% 160% at 0% 0%, ${color}f2 0%, ${color}b3 40%, ${color}4d 75%, ${color}1a 100%)` }}
       />
     </div>
   );
