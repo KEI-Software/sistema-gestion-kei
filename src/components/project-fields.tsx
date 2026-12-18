@@ -13,7 +13,7 @@ export function ProjectFields({
   memberIds,
 }: {
   project?: Project;
-  clients: { id: number; name: string }[];
+  clients: { id: number; name: string; kind?: "cliente" | "lead" }[];
   users: { id: number; name: string; color?: string | null; pending?: boolean | number }[];
   defaultClientId?: number;
   defaultOwnerId?: number;

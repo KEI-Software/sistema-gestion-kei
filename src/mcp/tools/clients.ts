@@ -1,7 +1,6 @@
 import { z } from "zod";
-import { eq } from "drizzle-orm";
-import { db, clients } from "@/db";
-import { listClients, listProjects } from "@/lib/queries";
+import { CLIENT_KINDS, LEAD_STAGES } from "@/db";
+import { getClient, listClients, listProjects } from "@/lib/queries";
 import * as svc from "@/server/services/clients";
 import { fail, ok } from "@/server/result";
 import { defineTool } from "../define";
@@ -12,24 +11,29 @@ const id = z.number().int().positive().describe("Id del cliente");
 export const clientTools = [
   defineTool({
     name: "clients_list",
-    title: "Listar clientes",
-    description: "Clientes con cantidad de proyectos y proyectos en curso. Podés filtrar por texto (nombre, contacto o email).",
+    title: "Listar clientes y leads",
+    description:
+      "Clientes y leads con kind (cliente o lead), etapa y origen del lead, cantidad de proyectos y proyectos en curso. Filtros: kind, leadStage y texto (nombre, contacto o email). Los leads perdidos van al final.",
     kind: "read",
-    input: { search: z.string().optional().describe("Texto a buscar") },
-    run: async ({ search }) => {
+    input: {
+      search: z.string().optional().describe("Texto a buscar"),
+      kind: z.enum(CLIENT_KINDS).optional().describe("Solo clientes o solo leads"),
+      leadStage: z.enum(LEAD_STAGES).optional(),
+    },
+    run: async ({ search, kind, leadStage }) => {
       const q = search?.trim().toLowerCase();
-      const rows = await listClients();
+      const rows = await listClients({ kind, leadStage });
       return ok(q ? rows.filter((c) => [c.name, c.contactName, c.email].some((v) => v?.toLowerCase().includes(q))) : rows);
     },
   }),
   defineTool({
     name: "clients_get",
-    title: "Ver un cliente",
-    description: "Datos completos de un cliente y sus proyectos.",
+    title: "Ver un cliente o lead",
+    description: "Datos completos de un cliente o lead (kind, leadStage, leadSource) y sus proyectos.",
     kind: "read",
     input: { id },
     run: async (a) => {
-      const client = await db.select().from(clients).where(eq(clients.id, a.id)).get();
+      const client = await getClient(a.id);
       if (!client) return fail("Ese cliente no existe");
       const projects = await listProjects({ clientId: a.id });
       return ok({ client, projects: projects.map((p) => ({ ...p, budget: money(p.budgetCents, p.currency), paid: money(p.paidCents, p.currency) })) });
@@ -38,7 +42,8 @@ export const clientTools = [
   defineTool({
     name: "clients_save",
     title: "Crear o editar un cliente",
-    description: "Sin id crea un cliente (name obligatorio); con id edita solo los campos que mandes. null o '' vacía un campo.",
+    description:
+      "Sin id crea un cliente o lead (name obligatorio; kind por defecto 'cliente'); con id edita solo los campos que mandes. null o '' vacía un campo. Para pasar un lead a cliente mandá kind: 'cliente'. Un lead también pasa a cliente solo cuando uno de sus proyectos queda en curso.",
     kind: "write",
     input: {
       id: id.optional().describe("Omitir para crear"),
@@ -49,6 +54,9 @@ export const clientTools = [
       website: z.string().nullish(),
       location: z.string().nullish(),
       notes: z.string().nullish(),
+      kind: z.enum(CLIENT_KINDS).optional().describe("cliente (ya contrató) o lead (oportunidad)"),
+      leadStage: z.enum(LEAD_STAGES).optional().describe("Etapa del lead"),
+      leadSource: z.string().nullish().describe("De dónde vino el lead"),
     },
     run: async ({ id: clientId, ...fields }, ctx) => {
       const res = await svc.saveClient(ctx.actor, clientId ?? null, fields);

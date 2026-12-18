@@ -1,6 +1,7 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db, clients, projects, payments } from "@/db";
+import { db, clients, projects, payments, CLIENT_KINDS, LEAD_STAGES, type ClientKind, type LeadStage } from "@/db";
+import { clientKindSql } from "../client-kind";
 import { fail, firstError, ok, type Actor, type Result } from "../result";
 import { defined, emailField, text } from "../inputs";
 
@@ -12,8 +13,12 @@ const shape = {
   website: text,
   location: text,
   notes: text,
+  kind: z.enum(CLIENT_KINDS, { error: "Tipo inválido (cliente o lead)" }),
+  leadStage: z.enum(LEAD_STAGES, { error: `Etapa inválida (${LEAD_STAGES.join(", ")})` }),
+  leadSource: text,
 };
-const createSchema = z.object(shape);
+// Al crear sin tipo queda como cliente (compatibilidad con clients_save de antes de los leads).
+const createSchema = z.object({ ...shape, kind: shape.kind.default("cliente"), leadStage: shape.leadStage.optional() });
 const patchSchema = z.object(shape).partial();
 
 export type ClientInput = z.input<typeof createSchema>;
@@ -49,6 +54,41 @@ export async function clientDeletionImpact(id: number) {
     .where(eq(projects.clientId, id))
     .get();
   return { name: client.name, projects: Number(row?.projects ?? 0), payments: Number(row?.payments ?? 0) };
+}
+
+/** Tipo efectivo de un registro (el guardado o el deducido de sus proyectos y pagos). */
+export async function getClientKind(id: number): Promise<ClientKind | null> {
+  const row = await db.select({ kind: clientKindSql }).from(clients).where(eq(clients.id, id)).get();
+  return row?.kind ?? null;
+}
+
+/** Cambia la etapa de un lead. */
+export async function setLeadStage(_actor: Actor, id: number, stage: string): Promise<Result<{ stage: LeadStage }>> {
+  const s = z.enum(LEAD_STAGES).safeParse(stage);
+  if (!s.success) return fail(`Etapa inválida (${LEAD_STAGES.join(", ")})`);
+  const kind = await getClientKind(id);
+  if (!kind) return fail("Ese cliente no existe");
+  // Si era un registro viejo sin tipo, al tocar la etapa queda guardado como lead.
+  await db.update(clients).set({ leadStage: s.data, kind: "lead" }).where(eq(clients.id, id));
+  return ok({ stage: s.data });
+}
+
+/** Pasa un lead a cliente. Conserva todo (datos, proyectos, pagos y adjuntos). */
+export async function convertToClient(_actor: Actor, id: number): Promise<Result<{ id: number }>> {
+  const exists = await db.select({ id: clients.id }).from(clients).where(eq(clients.id, id)).get();
+  if (!exists) return fail("Ese cliente no existe");
+  await db.update(clients).set({ kind: "cliente" }).where(eq(clients.id, id));
+  return ok({ id });
+}
+
+/** Si el dueño del proyecto es un lead, lo pasa a cliente (se llama cuando un proyecto queda en curso). */
+export async function convertOwnerOfProjectToClient(projectId: number) {
+  const p = await db.select({ clientId: projects.clientId }).from(projects).where(eq(projects.id, projectId)).get();
+  if (!p) return;
+  await db
+    .update(clients)
+    .set({ kind: "cliente" })
+    .where(and(eq(clients.id, p.clientId), or(isNull(clients.kind), eq(clients.kind, "lead"))));
 }
 
 export async function deleteClient(_actor: Actor, id: number): Promise<Result<{ name: string }>> {

@@ -41,6 +41,12 @@ export const teamMessages = sqliteTable(
   (t) => [index("team_messages_created_idx").on(t.createdAt)],
 );
 
+export const CLIENT_KINDS = ["cliente", "lead"] as const;
+export type ClientKind = (typeof CLIENT_KINDS)[number];
+
+export const LEAD_STAGES = ["nuevo", "contactado", "propuesta_enviada", "perdido"] as const;
+export type LeadStage = (typeof LEAD_STAGES)[number];
+
 export const clients = sqliteTable("clients", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(), // empresa o nombre del cliente
@@ -50,6 +56,11 @@ export const clients = sqliteTable("clients", {
   website: text("website"),
   location: text("location"),
   notes: text("notes"),
+  // Cliente o lead. null = registro anterior a los leads: el tipo se deduce de sus proyectos y pagos
+  // (ver clientKindSql en queries.ts). Al cambiarlo a mano o convertirlo queda guardado.
+  kind: text("kind", { enum: CLIENT_KINDS }),
+  leadStage: text("lead_stage", { enum: LEAD_STAGES }).notNull().default("nuevo"),
+  leadSource: text("lead_source"), // de dónde vino el lead (texto libre)
   ...timestamps,
 });
 

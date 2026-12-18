@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, clients, projects, projectMembers, payments, projectFiles, CURRENCIES, PROJECT_STATUSES, type ProjectStatus } from "@/db";
 import { fail, firstError, ok, type Actor, type Result } from "../result";
+import { convertOwnerOfProjectToClient } from "./clients";
 import { defined, dateField, emailField, existingUserIds, moneyToCents, optionalId, text } from "../inputs";
 
 const newClientSchema = z.object({
@@ -77,6 +78,8 @@ export async function saveProject(_actor: Actor, id: number | null, input: unkno
     }
     return pid;
   });
+  // Un lead cuyo proyecto queda en curso pasa a ser cliente.
+  if (rest.status === "en_curso") await convertOwnerOfProjectToClient(projectId);
   return ok({ id: projectId, created: id === null });
 }
 
@@ -86,6 +89,7 @@ export async function setProjectStatus(_actor: Actor, id: number, status: string
   const exists = await db.select({ id: projects.id }).from(projects).where(eq(projects.id, id)).get();
   if (!exists) return fail("Ese proyecto no existe");
   await db.update(projects).set({ status: s.data }).where(eq(projects.id, id));
+  if (s.data === "en_curso") await convertOwnerOfProjectToClient(id);
   return ok({ status: s.data });
 }
 

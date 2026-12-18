@@ -90,6 +90,19 @@ describe("todas las tools", () => {
     assert.equal((await call("clients_get", { id: a.json.id })).isError, true);
   });
 
+  it("leads: alta, filtro por tipo y etapa, y pase a cliente", async () => {
+    const l = await call("clients_save", { name: "Lead MCP", kind: "lead", leadStage: "contactado", leadSource: "web" });
+    assert.ok(!l.isError, l.text);
+    const leads = await call("clients_list", { kind: "lead", leadStage: "contactado" });
+    assert.ok(leads.json.some((c: { id: number }) => c.id === l.json.id));
+    assert.equal((await call("clients_get", { id: l.json.id })).json.client.kind, "lead");
+    assert.ok(!(await call("clients_save", { id: l.json.id, kind: "cliente" })).isError);
+    assert.equal((await call("clients_get", { id: l.json.id })).json.client.kind, "cliente");
+    assert.ok(!(await call("clients_list", { kind: "lead" })).json.some((c: { id: number }) => c.id === l.json.id));
+    assert.equal((await call("clients_save", { name: "X", leadStage: "ganado" })).isError, true);
+    assert.ok(!(await call("clients_delete", { id: l.json.id, confirm: true })).isError);
+  });
+
   it("gastos: alta, listado del mes, edición y borrado con confirmación", async () => {
     const a = await call("expenses_save", { date: "2031-05-10", concept: "Hosting", category: "software", amount: "1.000,50", currency: "USD" });
     assert.ok(!a.isError, a.text);

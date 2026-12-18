@@ -1,4 +1,4 @@
-import type { Currency, ExpenseCategory, PaymentMethod, PaymentStatus, ProjectStatus } from "@/db/schema";
+import type { Currency, ExpenseCategory, LeadStage, PaymentMethod, PaymentStatus, ProjectStatus } from "@/db/schema";
 
 export function formatMoney(cents: number, currency: Currency | string) {
   return new Intl.NumberFormat("es-AR", {
@@ -73,6 +73,20 @@ export const projectStatusTone: Record<ProjectStatus, string> = {
   pausado: "bg-warning/10 text-warning ring-warning/25",
   terminado: "bg-ice text-muted ring-line-strong",
   cancelado: "bg-danger/10 text-danger ring-danger/25",
+};
+
+export const leadStageLabel: Record<LeadStage, string> = {
+  nuevo: "Nuevo",
+  contactado: "Contactado",
+  propuesta_enviada: "Propuesta enviada",
+  perdido: "Perdido",
+};
+
+export const leadStageTone: Record<LeadStage, string> = {
+  nuevo: "bg-brand/10 text-info ring-brand/30",
+  contactado: "bg-warning/10 text-warning ring-warning/25",
+  propuesta_enviada: "bg-success/10 text-success ring-success/25",
+  perdido: "bg-ice text-muted ring-line-strong",
 };
 
 export const paymentMethodLabel: Record<PaymentMethod, string> = {

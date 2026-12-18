@@ -1,9 +1,28 @@
-import type { Client } from "@/db/schema";
-import { Field, FormSection, Input, Textarea } from "./ui";
+import { LEAD_STAGES, type Client, type ClientKind } from "@/db/schema";
+import { leadStageLabel } from "@/lib/format";
+import { Field, FormSection, Input, Select, Textarea } from "./ui";
 
-export function ClientFields({ client }: { client?: Client }) {
+export function ClientFields({ client, defaultKind = "cliente" }: { client?: Omit<Client, "kind"> & { kind: ClientKind | null }; defaultKind?: ClientKind }) {
   return (
     <div className="flex flex-col gap-6">
+      <FormSection title="Tipo" description="Cliente: ya contrató. Lead: todavía es una oportunidad.">
+        <Field label="Tipo *">
+          <Select
+            name="kind"
+            defaultValue={client?.kind ?? defaultKind}
+            options={[
+              { value: "cliente", label: "Cliente" },
+              { value: "lead", label: "Lead" },
+            ]}
+          />
+        </Field>
+        <Field label="Etapa (si es lead)">
+          <Select name="leadStage" defaultValue={client?.leadStage ?? "nuevo"} options={LEAD_STAGES.map((s) => ({ value: s, label: leadStageLabel[s] }))} />
+        </Field>
+        <Field label="Origen del lead" className="sm:col-span-2">
+          <Input name="leadSource" defaultValue={client?.leadSource ?? ""} placeholder="Ej: referido de Cela, Instagram, web" />
+        </Field>
+      </FormSection>
       <FormSection title="Cliente" description="Quién es: una empresa o una persona.">
         <Field label="Cliente / Empresa *" className="sm:col-span-2">
           <Input name="name" required defaultValue={client?.name} placeholder="Ej: Fidalgo Studio" />

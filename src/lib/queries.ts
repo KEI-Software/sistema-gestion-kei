@@ -1,6 +1,7 @@
 import "server-only";
-import { and, asc, desc, gt, eq, inArray, sql, type SQL } from "drizzle-orm";
-import { db, clients, expenses, payments, projects, users, projectMembers, paymentShares, projectFiles, teamMessages, type Currency, type ExpenseCategory, type PaymentMethod, type PaymentStatus, type ProjectStatus } from "@/db";
+import { and, asc, desc, getTableColumns, gt, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { clientKindSql } from "@/server/client-kind";
+import { db, clients, expenses, payments, projects, users, projectMembers, paymentShares, projectFiles, teamMessages, type Currency, type ExpenseCategory, type PaymentMethod, type PaymentStatus, type ProjectStatus, type ClientKind, type LeadStage } from "@/db";
 
 // En subconsultas correlacionadas, drizzle omite el prefijo de tabla en selects de una sola tabla y la
 // columna se resolvería contra la tabla interna. Por eso las referencias externas van calificadas a mano.
@@ -12,7 +13,11 @@ const pendingSum = sql<number>`coalesce((select sum(${payments.amountCents}) fro
 const devPaidSum = sql<number>`coalesce((select sum(${payments.amountCents}) from ${payments} where ${payments.projectId} = ${outerProjectId} and ${payments.status} = 'cobrado' and ${payments.maintenanceMonth} is null), 0)`;
 const devPendingSum = sql<number>`coalesce((select sum(${payments.amountCents}) from ${payments} where ${payments.projectId} = ${outerProjectId} and ${payments.status} = 'pendiente' and ${payments.maintenanceMonth} is null), 0)`;
 
-export async function listClients() {
+/** Clientes y leads. `kind` es el tipo efectivo (ver clientKindSql). Los leads perdidos van al final. */
+export async function listClients(filters: { kind?: ClientKind; leadStage?: LeadStage } = {}) {
+  const where: SQL[] = [];
+  if (filters.kind) where.push(sql`${clientKindSql} = ${filters.kind}`);
+  if (filters.leadStage) where.push(eq(clients.leadStage, filters.leadStage));
   return db
     .select({
       id: clients.id,
@@ -20,19 +25,36 @@ export async function listClients() {
       contactName: clients.contactName,
       email: clients.email,
       phone: clients.phone,
+      kind: clientKindSql,
+      leadStage: clients.leadStage,
+      leadSource: clients.leadSource,
       projectCount: sql<number>`(select count(*) from ${projects} where ${projects.clientId} = ${outerClientId})`,
       activeCount: sql<number>`(select count(*) from ${projects} where ${projects.clientId} = ${outerClientId} and ${projects.status} = 'en_curso')`,
     })
     .from(clients)
-    .orderBy(asc(clients.name));
+    .where(where.length ? and(...where) : undefined)
+    .orderBy(sql`case when ${clientKindSql} = 'lead' and ${clients.leadStage} = 'perdido' then 1 else 0 end`, asc(clients.name));
+}
+
+/** Cuántos clientes y cuántos leads hay (para las pestañas). */
+export async function countClientsByKind() {
+  const rows = await db.select({ kind: clientKindSql, n: sql<number>`count(*)` }).from(clients).groupBy(clientKindSql);
+  const out: Record<ClientKind, number> = { cliente: 0, lead: 0 };
+  for (const r of rows) out[r.kind] = Number(r.n);
+  return out;
 }
 
 export async function listClientOptions() {
-  return db.select({ id: clients.id, name: clients.name }).from(clients).orderBy(asc(clients.name));
+  return db.select({ id: clients.id, name: clients.name, kind: clientKindSql }).from(clients).orderBy(asc(clients.name));
 }
 
+/** Un registro con su tipo efectivo. */
 export async function getClient(id: number) {
-  return db.select().from(clients).where(eq(clients.id, id)).get();
+  return db
+    .select({ ...getTableColumns(clients), kind: clientKindSql })
+    .from(clients)
+    .where(eq(clients.id, id))
+    .get();
 }
 
 export async function listUsers() {

@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Avatar as BaseAvatar, colorFor } from "./avatar";
 import { inputClass } from "./ui";
 
-type ClientOption = { id: number; name: string };
+type ClientOption = { id: number; name: string; kind?: "cliente" | "lead" };
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
@@ -89,6 +89,7 @@ export function ClientPicker({ clients, defaultClientId }: { clients: ClientOpti
         <span className="flex min-w-0 items-center gap-2.5">
           <Avatar name={selected.name} />
           <span className="truncate text-sm font-medium text-ink">{selected.name}</span>
+          {selected.kind === "lead" && <span className="shrink-0 text-xs text-muted">(lead)</span>}
         </span>
         <button type="button" onClick={reset} className="shrink-0 text-xs font-medium text-brand-strong hover:text-ink">
           Cambiar
@@ -169,6 +170,7 @@ export function ClientPicker({ clients, defaultClientId }: { clients: ClientOpti
             >
               <Avatar name={c.name} />
               <span className="truncate">{c.name}</span>
+              {c.kind === "lead" && <span className="ml-auto shrink-0 text-xs text-muted">lead</span>}
             </li>
           ))}
           {canCreate && (

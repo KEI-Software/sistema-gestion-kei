@@ -23,6 +23,8 @@ export const ACTION_COVERAGE: Record<string, string | Excluded> = {
   // Clientes
   saveClient: "clients_save",
   deleteClient: "clients_delete",
+  setLeadStage: "clients_save",
+  convertToClient: "clients_save",
   // Proyectos
   saveProject: "projects_save",
   deleteProject: "projects_delete",

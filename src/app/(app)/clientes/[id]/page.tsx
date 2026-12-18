@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { PROJECT_STATUSES } from "@/db/schema";
+import { LEAD_STAGES, PROJECT_STATUSES } from "@/db/schema";
 import { StatusMenu } from "@/components/status-menu";
 import { setProjectStatus } from "@/lib/actions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getClient, listProjects } from "@/lib/queries";
-import { deleteClient } from "@/lib/actions";
-import { formatDate, formatMoney, projectStatusLabel, projectStatusTone } from "@/lib/format";
+import { convertToClient, deleteClient, setLeadStage } from "@/lib/actions";
+import { formatDate, formatMoney, leadStageLabel, leadStageTone, projectStatusLabel, projectStatusTone } from "@/lib/format";
 import { ConfirmAction } from "@/components/confirm-action";
 import { Avatar, colorFor } from "@/components/avatar";
 import { Card, CardHeader, Chip, EmptyState, LinkButton, PageHeader, Table, Td } from "@/components/ui";
@@ -32,15 +32,32 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
   const wa = client.phone ? whatsappLink(client.phone) : null;
 
   const color = colorFor(client.name);
+  const isLead = client.kind === "lead";
 
   return (
     <>
       <PageHeader
         title={client.name}
-        subtitle={`Cliente desde ${client.createdAt.toLocaleDateString("es-AR")}`}
-        back={{ href: "/clientes", label: "Clientes" }}
+        subtitle={
+          isLead ? (
+            <span className="flex flex-wrap items-center gap-2">
+              <span>Lead</span>
+              <StatusMenu value={client.leadStage} options={LEAD_STAGES} labels={leadStageLabel} tones={leadStageTone} onChange={setLeadStage.bind(null, id)} label="Etapa del lead" />
+              {client.leadSource && <span>· Origen: {client.leadSource}</span>}
+              <span>· Cargado el {client.createdAt.toLocaleDateString("es-AR")}</span>
+            </span>
+          ) : (
+            `Cliente desde ${client.createdAt.toLocaleDateString("es-AR")}`
+          )
+        }
+        back={isLead ? { href: "/clientes?tipo=leads", label: "Leads" } : { href: "/clientes", label: "Clientes" }}
         actions={
           <>
+            {isLead && (
+              <ConfirmAction action={convertToClient.bind(null, id)} message={`¿Pasar a ${client.name} a cliente?`} variant="primary">
+                Pasar a cliente
+              </ConfirmAction>
+            )}
             <LinkButton href={`/clientes/${id}/editar`} variant="secondary">Editar</LinkButton>
             <ConfirmAction action={deleteClient.bind(null, id)} message={`¿Eliminar a ${client.name}? Se borran también sus proyectos y pagos.`}>
               Eliminar

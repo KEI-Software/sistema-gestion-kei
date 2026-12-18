@@ -188,6 +188,18 @@ export async function saveClient(id: number | null, _: FormState, formData: Form
   redirect(`/clientes/${res.data.id}`);
 }
 
+/** Cambia la etapa de un lead (desde el badge). */
+export async function setLeadStage(id: number, stage: string) {
+  await clientsSvc.setLeadStage(await requireUser(), id, stage);
+  revalidatePath("/", "layout");
+}
+
+/** Pasa un lead a cliente. */
+export async function convertToClient(id: number) {
+  await clientsSvc.convertToClient(await requireUser(), id);
+  revalidatePath("/", "layout");
+}
+
 export async function deleteClient(id: number) {
   await clientsSvc.deleteClient(await requireUser(), id);
   revalidatePath("/", "layout");
