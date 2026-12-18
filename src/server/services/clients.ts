@@ -1,9 +1,12 @@
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { del, put } from "@vercel/blob";
 import { db, clients, projects, payments, CLIENT_KINDS, LEAD_STAGES, type ClientKind, type LeadStage } from "@/db";
 import { clientKindSql } from "../client-kind";
 import { fail, firstError, ok, type Actor, type Result } from "../result";
 import { defined, emailField, text } from "../inputs";
+
+export const HEX_COLOR = /^#[0-9a-f]{6}$/;
 
 const shape = {
   name: z.string().trim().min(1, "El nombre es obligatorio"),
@@ -16,6 +19,12 @@ const shape = {
   kind: z.enum(CLIENT_KINDS, { error: "Tipo inválido (cliente o lead)" }),
   leadStage: z.enum(LEAD_STAGES, { error: `Etapa inválida (${LEAD_STAGES.join(", ")})` }),
   leadSource: text,
+  brandColor: z
+    .string()
+    .trim()
+    .nullish()
+    .transform((v) => (v === undefined ? undefined : v ? v.toLowerCase() : null))
+    .refine((v) => v == null || HEX_COLOR.test(v), "Color inválido (usá #rrggbb)"),
 };
 // Al crear sin tipo queda como cliente (compatibilidad con clients_save de antes de los leads).
 const createSchema = z.object({ ...shape, kind: shape.kind.default("cliente"), leadStage: shape.leadStage.optional() });
@@ -94,6 +103,55 @@ export async function convertOwnerOfProjectToClient(projectId: number) {
 export async function deleteClient(_actor: Actor, id: number): Promise<Result<{ name: string }>> {
   const impact = await clientDeletionImpact(id);
   if (!impact) return fail("Ese cliente no existe");
+  const logo = await db.select({ pathname: clients.logoPathname }).from(clients).where(eq(clients.id, id)).get();
   await db.delete(clients).where(eq(clients.id, id));
+  if (logo?.pathname) await del(logo.pathname).catch(() => {});
   return ok({ name: impact.name });
+}
+
+// ---------- Logo / foto de perfil ----------
+
+export const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+// Sin SVG: servido desde el mismo dominio podría ejecutar scripts.
+export const LOGO_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+
+/**
+ * Sube (o reemplaza) el logo del cliente en Blob privado. `color` (#rrggbb) es el color del banner:
+ * si viene se guarda; si no, se conserva el que hubiera.
+ */
+export async function uploadClientLogo(
+  _actor: Actor,
+  id: number,
+  input: { data: Blob; contentType: string; color?: string | null },
+): Promise<Result<{ id: number; brandColor: string | null }>> {
+  const current = await db.select({ pathname: clients.logoPathname, brandColor: clients.brandColor }).from(clients).where(eq(clients.id, id)).get();
+  if (!current) return fail("Ese cliente no existe");
+  const { data, contentType } = input;
+  if (!data || data.size === 0) return fail("Elegí una imagen");
+  if (!LOGO_TYPES.has(contentType)) return fail("Formato no permitido: subí una imagen PNG, JPEG o WebP");
+  if (data.size > MAX_LOGO_BYTES) return fail("La imagen pesa más de 2 MB");
+  const color = input.color ? input.color.trim().toLowerCase() : null;
+  if (color && !HEX_COLOR.test(color)) return fail("Color inválido (usá #rrggbb)");
+
+  const ext = contentType.split("/")[1].replace("jpeg", "jpg");
+  const blob = await put(`clientes/${id}/logo.${ext}`, data, { access: "private", addRandomSuffix: true, contentType });
+  const brandColor = color ?? current.brandColor;
+  try {
+    await db.update(clients).set({ logoPathname: blob.pathname, logoContentType: contentType, brandColor }).where(eq(clients.id, id));
+  } catch (e) {
+    await del(blob.pathname).catch(() => {});
+    throw e;
+  }
+  if (current.pathname) await del(current.pathname).catch(() => {});
+  return ok({ id, brandColor });
+}
+
+/** Quita el logo (el color del banner se conserva). */
+export async function deleteClientLogo(_actor: Actor, id: number): Promise<Result<{ id: number }>> {
+  const current = await db.select({ pathname: clients.logoPathname }).from(clients).where(eq(clients.id, id)).get();
+  if (!current) return fail("Ese cliente no existe");
+  if (!current.pathname) return fail("Ese cliente no tiene logo");
+  await db.update(clients).set({ logoPathname: null, logoContentType: null }).where(eq(clients.id, id));
+  await del(current.pathname).catch(() => {});
+  return ok({ id });
 }

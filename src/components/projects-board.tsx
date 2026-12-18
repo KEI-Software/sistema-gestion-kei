@@ -3,7 +3,7 @@ import { PROJECT_STATUSES, type ProjectStatus } from "@/db/schema";
 import { setProjectStatus } from "@/lib/actions";
 import { formatDate, formatMoney, projectStatusLabel, projectStatusTone, todayISO } from "@/lib/format";
 import type { listProjects } from "@/lib/queries";
-import { Avatar, colorFor } from "./avatar";
+import { Avatar, clientLook, colorFor } from "./avatar";
 import { KanbanBoard, Pill } from "./kanban-board";
 import { StatusMenu } from "./status-menu";
 
@@ -55,7 +55,7 @@ export function ProjectsBoard({ rows }: { rows: ProjectRow[] }) {
                 </Pill>
               </div>
               <Link href={`/clientes/${p.clientId}`} draggable={false} className="flex items-center gap-1.5 text-xs text-muted hover:text-ink hover:underline">
-                <Avatar name={p.clientName} color={colorFor(p.clientName)} size={16} />
+                <Avatar name={p.clientName} color={clientLook({ id: p.clientId, name: p.clientName, brandColor: p.clientBrandColor, logoPathname: p.clientLogoPathname }).color} src={clientLook({ id: p.clientId, name: p.clientName, brandColor: p.clientBrandColor, logoPathname: p.clientLogoPathname }).logoUrl} size={16} />
                 <span className="truncate">{p.clientName}</span>
               </Link>
               <div>

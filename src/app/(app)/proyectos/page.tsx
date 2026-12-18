@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { listProjects } from "@/lib/queries";
 import { PROJECT_STATUSES, type ProjectStatus } from "@/db/schema";
 import { formatDate, formatMoney, projectStatusLabel, projectStatusTone } from "@/lib/format";
-import { Avatar, colorFor } from "@/components/avatar";
+import { Avatar, clientLook } from "@/components/avatar";
 import { ProjectsBoard } from "@/components/projects-board";
 import { WideBoardPage } from "@/components/kanban-board";
 import { Card, EmptyState, FilterTabs, LinkButton, PageHeader, Table, Td } from "@/components/ui";
@@ -53,7 +53,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/proyect
                 <Td><Link href={`/proyectos/${p.id}`} className="font-medium text-ink hover:underline">{p.name}</Link></Td>
                 <Td>
                   <Link href={`/clientes/${p.clientId}`} className="flex items-center gap-2 text-muted hover:underline">
-                    <Avatar name={p.clientName} color={colorFor(p.clientName)} size={24} />
+                    <Avatar name={p.clientName} color={clientLook({ id: p.clientId, name: p.clientName, brandColor: p.clientBrandColor, logoPathname: p.clientLogoPathname }).color} src={clientLook({ id: p.clientId, name: p.clientName, brandColor: p.clientBrandColor, logoPathname: p.clientLogoPathname }).logoUrl} size={24} />
                     {p.clientName}
                   </Link>
                 </Td>

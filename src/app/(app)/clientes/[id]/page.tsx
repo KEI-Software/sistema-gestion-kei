@@ -9,7 +9,9 @@ import { getClient, listProjects } from "@/lib/queries";
 import { convertToClient, deleteClient, setLeadStage } from "@/lib/actions";
 import { formatDate, formatMoney, leadStageLabel, leadStageTone, projectStatusLabel, projectStatusTone } from "@/lib/format";
 import { ConfirmAction } from "@/components/confirm-action";
-import { Avatar, colorFor } from "@/components/avatar";
+import { Avatar, ClientBanner, clientLook } from "@/components/avatar";
+import { ClientLogoForm } from "@/components/client-logo-form";
+import { deleteClientLogo, uploadClientLogo } from "@/lib/file-actions";
 import { Card, CardHeader, Chip, EmptyState, LinkButton, PageHeader, Table, Td } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Cliente" };
@@ -31,7 +33,7 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
   const projectRows = await listProjects({ clientId: id });
   const wa = client.phone ? whatsappLink(client.phone) : null;
 
-  const color = colorFor(client.name);
+  const { color, logoUrl } = clientLook(client);
   const isLead = client.kind === "lead";
 
   return (
@@ -67,13 +69,14 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
       />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="h-fit overflow-hidden">
-          <div className="h-14" style={{ backgroundImage: `linear-gradient(120deg, ${color}, ${color}55)` }} />
+          <ClientBanner color={color} logoUrl={logoUrl} className="h-20" />
           <div className="px-5 pb-5">
             <div className="-mt-8">
-              <Avatar name={client.name} color={color} size={64} ring />
+              <Avatar name={client.name} color={color} size={64} ring src={logoUrl} />
             </div>
             <h2 className="mt-3 font-display text-lg font-bold leading-tight text-ink">{client.name}</h2>
             <p className="text-sm text-muted">{client.contactName ?? "Sin persona de contacto"}</p>
+            <ClientLogoForm upload={uploadClientLogo.bind(null, id)} remove={deleteClientLogo.bind(null, id)} hasLogo={!!client.logoPathname} currentColor={color} />
             {(client.email || client.phone || client.website) && (
               <div className="mt-4 flex flex-wrap gap-2">
                 {client.email && <Chip href={`mailto:${client.email}`}>✉ {client.email}</Chip>}

@@ -28,6 +28,8 @@ export async function listClients(filters: { kind?: ClientKind; leadStage?: Lead
       kind: clientKindSql,
       leadStage: clients.leadStage,
       leadSource: clients.leadSource,
+      brandColor: clients.brandColor,
+      logoPathname: clients.logoPathname,
       projectCount: sql<number>`(select count(*) from ${projects} where ${projects.clientId} = ${outerClientId})`,
       activeCount: sql<number>`(select count(*) from ${projects} where ${projects.clientId} = ${outerClientId} and ${projects.status} = 'en_curso')`,
     })
@@ -130,6 +132,8 @@ export async function listProjects(filters: { status?: ProjectStatus; clientId?:
       dueDate: projects.dueDate,
       clientId: projects.clientId,
       clientName: clients.name,
+      clientBrandColor: clients.brandColor,
+      clientLogoPathname: clients.logoPathname,
       ownerName: users.name,
       paidCents: paidSum,
       pendingCents: pendingSum,

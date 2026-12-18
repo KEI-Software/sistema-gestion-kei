@@ -25,6 +25,8 @@ export const ACTION_COVERAGE: Record<string, string | Excluded> = {
   deleteClient: "clients_delete",
   setLeadStage: "clients_save",
   convertToClient: "clients_save",
+  uploadClientLogo: "clients_logo_upload",
+  deleteClientLogo: "clients_logo_delete",
   // Proyectos
   saveProject: "projects_save",
   deleteProject: "projects_delete",
@@ -53,7 +55,7 @@ export const ACTION_COVERAGE: Record<string, string | Excluded> = {
 export const TABLE_COVERAGE: Record<string, string[] | Excluded> = {
   users: ["team_list"], // solo lectura, a propósito
   team_messages: ["chat_list", "chat_post", "chat_delete_own"],
-  clients: ["clients_list", "clients_get", "clients_save", "clients_delete"],
+  clients: ["clients_list", "clients_get", "clients_save", "clients_delete", "clients_logo_upload", "clients_logo_delete"],
   projects: ["projects_list", "projects_get", "projects_save", "projects_set_status", "projects_delete"],
   project_members: ["projects_save"],
   payments: ["payments_list", "payments_get", "payments_add", "payments_update", "payments_set_status", "payments_create_installments", "payments_delete"],

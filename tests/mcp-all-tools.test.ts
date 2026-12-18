@@ -49,9 +49,9 @@ after(async () => {
 });
 
 describe("todas las tools", () => {
-  it("el catálogo tiene las 35 tools esperadas", async () => {
+  it("el catálogo tiene las 37 tools esperadas", async () => {
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 35);
+    assert.equal(tools.length, 37);
   });
 
   it("ninguna tool responde 'Error interno' ante ids inexistentes o argumentos de tipo incorrecto", async () => {

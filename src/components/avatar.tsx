@@ -3,7 +3,22 @@ export function initials(name: string) {
   return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }
 
-export function Avatar({ name, color, size = 40, ring = false }: { name: string; color?: string | null; size?: number; ring?: boolean }) {
+/** Avatar con iniciales o, si hay `src`, la foto/logo (sobre fondo blanco, para logos con transparencia). */
+export function Avatar({ name, color, size = 40, ring = false, src }: { name: string; color?: string | null; size?: number; ring?: boolean; src?: string | null }) {
+  if (src) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- imagen privada servida por una ruta propia
+      <img
+        src={src}
+        alt=""
+        aria-hidden
+        width={size}
+        height={size}
+        className={`inline-block shrink-0 select-none rounded-full bg-white object-contain p-[6%] ${ring ? "ring-4 ring-surface" : "ring-1 ring-line"}`}
+        style={{ width: size, height: size }}
+      />
+    );
+  }
   return (
     <span
       aria-hidden
@@ -28,4 +43,32 @@ export function colorFor(name: string) {
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return PALETTE[h % PALETTE.length];
+}
+
+/** Color y logo de un cliente: el color guardado (el del logo) o, si no hay, el derivado del nombre. */
+export function clientLook(c: { id: number; name: string; brandColor?: string | null; logoPathname?: string | null }) {
+  return {
+    color: c.brandColor || colorFor(c.name),
+    // La versión sale del nombre del blob (tiene un sufijo al azar): cambia cada vez que se sube un logo nuevo.
+    logoUrl: c.logoPathname ? `/clientes/${c.id}/logo?v=${encodeURIComponent(c.logoPathname.slice(-24))}` : null,
+  };
+}
+
+/**
+ * Banner de la tarjeta del cliente: el color del logo difuminado (degradé) y, si hay logo,
+ * el mismo logo ampliado y desenfocado detrás.
+ */
+export function ClientBanner({ color, logoUrl, className = "h-12" }: { color: string; logoUrl?: string | null; className?: string }) {
+  return (
+    <div className={`relative overflow-hidden ${className}`} style={{ backgroundColor: `${color}26` }}>
+      {logoUrl && (
+        // eslint-disable-next-line @next/next/no-img-element -- imagen privada servida por una ruta propia
+        <img src={logoUrl} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-[2.5] object-cover opacity-70 blur-2xl saturate-150" />
+      )}
+      <div
+        className="absolute inset-0"
+        style={{ backgroundImage: `radial-gradient(120% 160% at 0% 0%, ${color}f2 0%, ${color}b3 40%, ${color}4d 75%, ${color}1a 100%)` }}
+      />
+    </div>
+  );
 }

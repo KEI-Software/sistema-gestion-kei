@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { formatDate, formatMoney, paymentMethodLabel, todayISO } from "@/lib/format";
 import { Card, CardHeader, EmptyState, LinkButton, PageHeader, StatCard } from "@/components/ui";
 import { MoneyList } from "@/components/money";
-import { Avatar, colorFor } from "@/components/avatar";
+import { Avatar, clientLook } from "@/components/avatar";
 
 export default async function DashboardPage() {
   const user = await requireUser();
@@ -64,7 +64,7 @@ export default async function DashboardPage() {
               {d.active.map((p) => (
                 <li key={p.id}>
                   <Link href={`/proyectos/${p.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 transition hover:bg-ice/40">
-                    <Avatar name={p.clientName} color={colorFor(p.clientName)} size={36} />
+                    <Avatar name={p.clientName} color={clientLook({ id: p.clientId, name: p.clientName, brandColor: p.clientBrandColor, logoPathname: p.clientLogoPathname }).color} src={clientLook({ id: p.clientId, name: p.clientName, brandColor: p.clientBrandColor, logoPathname: p.clientLogoPathname }).logoUrl} size={36} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium text-ink">{p.name}</p>
                       <p className="text-xs text-muted">

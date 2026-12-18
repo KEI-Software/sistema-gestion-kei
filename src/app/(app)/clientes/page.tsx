@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { countClientsByKind, listClients } from "@/lib/queries";
 import { setLeadStage } from "@/lib/actions";
 import { leadStageLabel, leadStageTone } from "@/lib/format";
-import { Avatar, colorFor } from "@/components/avatar";
+import { Avatar, ClientBanner, clientLook } from "@/components/avatar";
 import { StatusMenu } from "@/components/status-menu";
 import { Card, Chip, EmptyState, FilterTabs, LinkButton, PageHeader } from "@/components/ui";
 
@@ -42,14 +42,14 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clientes
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map((c) => {
-            const color = colorFor(c.name);
+            const { color, logoUrl } = clientLook(c);
             const lost = c.kind === "lead" && c.leadStage === "perdido";
             return (
               <Card key={c.id} className={`group relative overflow-hidden transition hover:-translate-y-0.5 hover:border-brand/40 ${lost ? "opacity-60" : ""}`}>
-                <div className="h-12" style={{ backgroundImage: `linear-gradient(120deg, ${color}, ${color}55)` }} />
+                <ClientBanner color={color} logoUrl={logoUrl} />
                 <div className="px-5 pb-5">
                   <div className="-mt-7 flex items-end justify-between">
-                    <Avatar name={c.name} color={color} size={56} ring />
+                    <Avatar name={c.name} color={color} size={56} ring src={logoUrl} />
                     <span className="mb-1 rounded-full bg-ice px-2.5 py-0.5 text-xs font-medium tabular-nums text-muted">
                       {c.projectCount} proyecto{c.projectCount === 1 ? "" : "s"}
                       {c.activeCount > 0 && <span className="text-success"> · {c.activeCount} en curso</span>}

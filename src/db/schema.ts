@@ -61,6 +61,10 @@ export const clients = sqliteTable("clients", {
   kind: text("kind", { enum: CLIENT_KINDS }),
   leadStage: text("lead_stage", { enum: LEAD_STAGES }).notNull().default("nuevo"),
   leadSource: text("lead_source"), // de dónde vino el lead (texto libre)
+  // Logo / foto de perfil en Blob privado (se sirve por /clientes/[id]/logo) y color del banner (#rrggbb).
+  logoPathname: text("logo_pathname"),
+  logoContentType: text("logo_content_type"),
+  brandColor: text("brand_color"),
   ...timestamps,
 });
 
