@@ -204,7 +204,9 @@ export type MoneyByCurrency = Partial<Record<Currency, number>>;
 export async function getDashboard(monthPrefix: string) {
   const [counts] = await db
     .select({
-      clients: sql<number>`(select count(*) from ${clients})`,
+      // Solo clientes (sin leads), con el tipo efectivo.
+      clients: sql<number>`(select count(*) from ${clients} where ${clientKindSql} = 'cliente')`,
+      leads: sql<number>`(select count(*) from ${clients} where ${clientKindSql} = 'lead' and ${clients.leadStage} != 'perdido')`,
       active: sql<number>`(select count(*) from ${projects} where ${projects.status} = 'en_curso')`,
       proposals: sql<number>`(select count(*) from ${projects} where ${projects.status} = 'propuesta')`,
     })

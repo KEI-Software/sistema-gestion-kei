@@ -40,6 +40,18 @@ describe("clientes y leads", () => {
     assert.ok(counts.lead >= 2 && counts.cliente >= 2);
   });
 
+  it("el resumen cuenta solo clientes, y los leads abiertos aparte", async () => {
+    const s = await clientsSvc();
+    const q = await queries();
+    const before = (await q.getDashboard("2026-12")).counts;
+    assert.ok((await s.saveClient(ana, null, { name: "Cliente Resumen", kind: "cliente" })).ok);
+    assert.ok((await s.saveClient(ana, null, { name: "Lead Resumen", kind: "lead" })).ok);
+    assert.ok((await s.saveClient(ana, null, { name: "Lead Perdido", kind: "lead", leadStage: "perdido" })).ok);
+    const after = (await q.getDashboard("2026-12")).counts;
+    assert.equal(Number(after.clients) - Number(before.clients), 1);
+    assert.equal(Number(after.leads) - Number(before.leads), 1); // el perdido no cuenta
+  });
+
   it("crea leads con etapa y origen; sin tipo crea un cliente", async () => {
     const s = await clientsSvc();
     const l = await s.saveClient(ana, null, { name: "Lead Uno", kind: "lead", leadSource: "Instagram" });

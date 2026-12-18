@@ -67,7 +67,7 @@ describe("consultas con subconsultas correlacionadas", () => {
     assert.equal(d.collectedThisMonth.USD, 30000);
     const activeInDb = (await db.query.projects.findMany()).filter((x) => x.status === "en_curso").length;
     assert.equal(Number(d.counts.active), activeInDb);
-    assert.ok(Number(d.counts.clients) >= 5);
+    assert.ok(Number(d.counts.clients) + Number(d.counts.leads) >= 5); // clientes + leads abiertos
     void schema;
   });
 

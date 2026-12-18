@@ -15,7 +15,14 @@ export default async function DashboardPage() {
   const monthName = new Date(`${today}T12:00:00`).toLocaleDateString("es-AR", { month: "long" });
 
   const counters = [
-    { label: "Clientes", value: d.counts.clients, href: "/clientes", icon: "◉", tone: "brand" as const },
+    {
+      label: "Clientes",
+      value: d.counts.clients,
+      sub: `${d.counts.leads} lead${d.counts.leads === 1 ? "" : "s"} abierto${d.counts.leads === 1 ? "" : "s"}`,
+      href: "/clientes",
+      icon: "◉",
+      tone: "brand" as const,
+    },
     { label: "Proyectos en curso", value: d.counts.active, href: "/proyectos?estado=en_curso", icon: "▤", tone: "success" as const },
     { label: "Propuestas abiertas", value: d.counts.proposals, href: "/proyectos?estado=propuesta", icon: "◧", tone: "warning" as const },
   ];
@@ -38,6 +45,7 @@ export default async function DashboardPage() {
           <Link key={s.label} href={s.href} className="group">
             <StatCard label={s.label} icon={s.icon} tone={s.tone} className="group-hover:-translate-y-0.5 group-hover:border-brand/40">
               {s.value}
+              {"sub" in s && s.sub && <span className="mt-1 block font-sans text-xs font-normal text-muted">{s.sub}</span>}
             </StatCard>
           </Link>
         ))}
