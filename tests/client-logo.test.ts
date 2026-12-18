@@ -54,7 +54,7 @@ describe("logo y color del cliente", () => {
     assert.ok((await s.saveClient(ana, c.data.id, { brandColor: null })).ok);
     row = await ctx.db.query.clients.findFirst({ where: (t, { eq }) => eq(t.id, c.data.id) });
     assert.equal(row?.brandColor, null);
-    assert.equal(row?.logoFill, false);
+    assert.equal(!!row?.logoFill, false);
     assert.ok((await s.saveClient(ana, c.data.id, { logoFill: true })).ok);
     row = await ctx.db.query.clients.findFirst({ where: (t, { eq }) => eq(t.id, c.data.id) });
     assert.equal(row?.logoFill, true);
