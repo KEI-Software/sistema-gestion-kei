@@ -33,7 +33,7 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
   const projectRows = await listProjects({ clientId: id });
   const wa = client.phone ? whatsappLink(client.phone) : null;
 
-  const { color, logoUrl } = clientLook(client);
+  const { color, logoUrl, logoFill } = clientLook(client);
   const isLead = client.kind === "lead";
 
   return (
@@ -72,11 +72,11 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
           <ClientBanner color={color} logoUrl={logoUrl} className="h-20" />
           <div className="px-5 pb-5">
             <div className="relative z-10 -mt-10">
-              <Avatar name={client.name} color={color} size={80} ring src={logoUrl} />
+              <Avatar name={client.name} color={color} size={80} ring src={logoUrl} fill={logoFill} />
             </div>
             <h2 className="mt-3 font-display text-lg font-bold leading-tight text-ink">{client.name}</h2>
             <p className="text-sm text-muted">{client.contactName ?? "Sin persona de contacto"}</p>
-            <ClientLogoForm upload={uploadClientLogo.bind(null, id)} remove={deleteClientLogo.bind(null, id)} hasLogo={!!client.logoPathname} currentColor={color} />
+            <ClientLogoForm upload={uploadClientLogo.bind(null, id)} remove={deleteClientLogo.bind(null, id)} hasLogo={!!client.logoPathname} logoUrl={logoUrl} currentColor={color} />
             {(client.email || client.phone || client.website) && (
               <div className="mt-4 flex flex-wrap gap-2">
                 {client.email && <Chip href={`mailto:${client.email}`}>✉ {client.email}</Chip>}

@@ -58,6 +58,7 @@ export const clientTools = [
       leadStage: z.enum(LEAD_STAGES).optional().describe("Etapa del lead"),
       leadSource: z.string().nullish().describe("De dónde vino el lead"),
       brandColor: z.string().nullish().describe("Color del banner de la tarjeta, #rrggbb (normalmente el color principal del logo). null = el color automático"),
+      logoFill: z.boolean().optional().describe("true si el logo tiene fondo propio y debe llenar el círculo del avatar; false = sobre blanco con margen"),
     },
     run: async ({ id: clientId, ...fields }, ctx) => {
       const res = await svc.saveClient(ctx.actor, clientId ?? null, fields);
@@ -87,11 +88,12 @@ export const clientTools = [
       contentType: z.enum(["image/png", "image/jpeg", "image/webp"]),
       contentBase64: z.string().describe("Imagen en base64"),
       color: z.string().nullish().describe("#rrggbb del banner"),
+      fill: z.boolean().optional().describe("true si el logo tiene fondo propio (esquinas opacas, no blancas) y debe llenar el círculo; por defecto false"),
     },
     run: async (a, ctx) => {
       if (a.contentBase64.length > Math.ceil((svc.MAX_LOGO_BYTES * 4) / 3) + 8) return fail("La imagen pesa más de 2 MB");
       const buf = Buffer.from(a.contentBase64, "base64");
-      return svc.uploadClientLogo(ctx.actor, a.id, { data: new Blob([new Uint8Array(buf)], { type: a.contentType }), contentType: a.contentType, color: a.color });
+      return svc.uploadClientLogo(ctx.actor, a.id, { data: new Blob([new Uint8Array(buf)], { type: a.contentType }), contentType: a.contentType, color: a.color, fill: a.fill });
     },
   }),
   defineTool({

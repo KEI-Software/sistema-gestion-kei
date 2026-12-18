@@ -33,7 +33,12 @@ export async function uploadClientLogo(clientId: number, _: FormState, formData:
   const me = await requireUser();
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Elegí una imagen" };
-  const res = await clientsSvc.uploadClientLogo(me, clientId, { data: file, contentType: file.type, color: String(formData.get("color") ?? "") || null });
+  const res = await clientsSvc.uploadClientLogo(me, clientId, {
+    data: file,
+    contentType: file.type,
+    color: String(formData.get("color") ?? "") || null,
+    fill: formData.get("fill") === "1",
+  });
   if (!res.ok) return { error: res.error };
   revalidatePath("/", "layout");
   return { ok: "Logo guardado" };

@@ -42,14 +42,14 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clientes
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map((c) => {
-            const { color, logoUrl } = clientLook(c);
+            const { color, logoUrl, logoFill } = clientLook(c);
             const lost = c.kind === "lead" && c.leadStage === "perdido";
             return (
               <Card key={c.id} className={`group relative overflow-hidden transition hover:-translate-y-0.5 hover:border-brand/40 ${lost ? "opacity-60" : ""}`}>
                 <ClientBanner color={color} logoUrl={logoUrl} />
                 <div className="px-5 pb-5">
                   <div className="pointer-events-none relative z-10 -mt-8 flex items-end justify-between">
-                    <Avatar name={c.name} color={color} size={64} ring src={logoUrl} />
+                    <Avatar name={c.name} color={color} size={64} ring src={logoUrl} fill={logoFill} />
                     <span className="mb-1 rounded-full bg-ice px-2.5 py-0.5 text-xs font-medium tabular-nums text-muted">
                       {c.projectCount} proyecto{c.projectCount === 1 ? "" : "s"}
                       {c.activeCount > 0 && <span className="text-success"> · {c.activeCount} en curso</span>}

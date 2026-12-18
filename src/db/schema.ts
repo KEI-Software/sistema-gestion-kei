@@ -65,6 +65,8 @@ export const clients = sqliteTable("clients", {
   logoPathname: text("logo_pathname"),
   logoContentType: text("logo_content_type"),
   brandColor: text("brand_color"),
+  // true = el logo tiene fondo propio y llena el círculo del avatar; false = va sobre blanco con margen.
+  logoFill: integer("logo_fill", { mode: "boolean" }).notNull().default(false),
   ...timestamps,
 });
 

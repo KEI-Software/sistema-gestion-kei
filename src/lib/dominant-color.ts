@@ -35,7 +35,7 @@ export function dominantColor(pixels: Uint8ClampedArray): string | null {
  * devuelve la imagen recortada como PNG, más su color principal. Solo en el navegador.
  * Si no hay nada que recortar, devuelve el archivo original.
  */
-export async function prepareLogo(file: File): Promise<{ file: File; color: string | null }> {
+export async function prepareLogo(file: File): Promise<{ file: File; color: string | null; fill: boolean }> {
   const bitmap = await createImageBitmap(file);
   const max = 512; // suficiente para el avatar y el banner
   const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
@@ -44,11 +44,14 @@ export async function prepareLogo(file: File): Promise<{ file: File; color: stri
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return { file, color: null };
+  if (!ctx) return { file, color: null, fill: false };
   ctx.drawImage(bitmap, 0, 0, w, h);
   bitmap.close();
   const data = ctx.getImageData(0, 0, w, h).data;
   const color = dominantColor(data);
+  const fill = hasSolidBackground(data, w, h);
+  // Con fondo propio no se recorta nada: el fondo es parte del logo y llena el círculo.
+  if (fill) return { file, color, fill };
 
   // Caja que contiene todo lo que no es transparente ni casi blanco.
   let top = h, left = w, right = -1, bottom = -1;
@@ -62,9 +65,9 @@ export async function prepareLogo(file: File): Promise<{ file: File; color: stri
       if (y > bottom) bottom = y;
     }
   }
-  if (right < 0) return { file, color };
+  if (right < 0) return { file, color, fill };
   const bw = right - left + 1, bh = bottom - top + 1;
-  if (bw > w * 0.92 && bh > h * 0.92 && file.size <= 2 * 1024 * 1024) return { file, color }; // casi sin borde
+  if (bw > w * 0.92 && bh > h * 0.92 && file.size <= 2 * 1024 * 1024) return { file, color, fill }; // casi sin borde
   // Cuadrado con un margen chico alrededor del contenido.
   const side = Math.round(Math.max(bw, bh) * 1.06);
   const out = document.createElement("canvas");
@@ -72,6 +75,25 @@ export async function prepareLogo(file: File): Promise<{ file: File; color: stri
   out.height = side;
   out.getContext("2d")!.drawImage(canvas, left, top, bw, bh, Math.round((side - bw) / 2), Math.round((side - bh) / 2), bw, bh);
   const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, "image/png"));
-  if (!blob) return { file, color };
-  return { file: new File([blob], file.name.replace(/\.\w+$/, "") + ".png", { type: "image/png" }), color };
+  if (!blob) return { file, color, fill };
+  return { file: new File([blob], file.name.replace(/\.\w+$/, "") + ".png", { type: "image/png" }), color, fill };
+}
+
+/**
+ * ¿El logo tiene fondo propio? Sí cuando las cuatro esquinas son opacas y no blancas
+ * (por ejemplo un cuadrado negro con el dibujo adentro): ese logo llena el círculo del avatar.
+ */
+export function hasSolidBackground(data: Uint8ClampedArray, w: number, h: number) {
+  const inset = Math.max(1, Math.round(Math.min(w, h) * 0.04));
+  const corners = [
+    [inset, inset],
+    [w - 1 - inset, inset],
+    [inset, h - 1 - inset],
+    [w - 1 - inset, h - 1 - inset],
+  ];
+  return corners.every(([x, y]) => {
+    const i = (y * w + x) * 4;
+    const white = data[i] > 240 && data[i + 1] > 240 && data[i + 2] > 240;
+    return data[i + 3] > 240 && !white;
+  });
 }

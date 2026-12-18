@@ -25,9 +25,11 @@ const shape = {
     .nullish()
     .transform((v) => (v === undefined ? undefined : v ? v.toLowerCase() : null))
     .refine((v) => v == null || HEX_COLOR.test(v), "Color inválido (usá #rrggbb)"),
+  /** El logo llena el círculo (fondo propio) o va sobre blanco con margen. */
+  logoFill: z.boolean({ error: "logoFill tiene que ser true o false" }),
 };
 // Al crear sin tipo queda como cliente (compatibilidad con clients_save de antes de los leads).
-const createSchema = z.object({ ...shape, kind: shape.kind.default("cliente"), leadStage: shape.leadStage.optional() });
+const createSchema = z.object({ ...shape, kind: shape.kind.default("cliente"), leadStage: shape.leadStage.optional(), logoFill: shape.logoFill.optional() });
 const patchSchema = z.object(shape).partial();
 
 export type ClientInput = z.input<typeof createSchema>;
@@ -122,7 +124,7 @@ export const LOGO_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 export async function uploadClientLogo(
   _actor: Actor,
   id: number,
-  input: { data: Blob; contentType: string; color?: string | null },
+  input: { data: Blob; contentType: string; color?: string | null; fill?: boolean },
 ): Promise<Result<{ id: number; brandColor: string | null }>> {
   const current = await db.select({ pathname: clients.logoPathname, brandColor: clients.brandColor }).from(clients).where(eq(clients.id, id)).get();
   if (!current) return fail("Ese cliente no existe");
@@ -137,7 +139,10 @@ export async function uploadClientLogo(
   const blob = await put(`clientes/${id}/logo.${ext}`, data, { access: "private", addRandomSuffix: true, contentType });
   const brandColor = color ?? current.brandColor;
   try {
-    await db.update(clients).set({ logoPathname: blob.pathname, logoContentType: contentType, brandColor }).where(eq(clients.id, id));
+    await db
+      .update(clients)
+      .set({ logoPathname: blob.pathname, logoContentType: contentType, brandColor, logoFill: input.fill ?? false })
+      .where(eq(clients.id, id));
   } catch (e) {
     await del(blob.pathname).catch(() => {});
     throw e;

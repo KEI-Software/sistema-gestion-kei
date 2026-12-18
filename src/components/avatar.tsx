@@ -4,7 +4,34 @@ export function initials(name: string) {
 }
 
 /** Avatar con iniciales o, si hay `src`, la foto/logo (sobre fondo blanco, para logos con transparencia). */
-export function Avatar({ name, color, size = 40, ring = false, src }: { name: string; color?: string | null; size?: number; ring?: boolean; src?: string | null }) {
+export function Avatar({
+  name,
+  color,
+  size = 40,
+  ring = false,
+  src,
+  fill = false,
+}: {
+  name: string;
+  color?: string | null;
+  size?: number;
+  ring?: boolean;
+  src?: string | null;
+  /** El logo tiene fondo propio: llena el círculo sin margen (si no, va sobre blanco con margen). */
+  fill?: boolean;
+}) {
+  if (src && fill) {
+    return (
+      <span
+        aria-hidden
+        className={`inline-block shrink-0 select-none overflow-hidden rounded-full ${ring ? "ring-4 ring-surface" : "ring-1 ring-line"}`}
+        style={{ width: size, height: size, backgroundColor: color || "#ffffff" }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- imagen privada servida por una ruta propia */}
+        <img src={src} alt="" className="block h-full w-full object-cover" />
+      </span>
+    );
+  }
   if (src) {
     // Círculo blanco sólido con el logo casi a tope (el margen va en px: un % se calcularía
     // sobre el ancho del contenedor y achicaría el logo).
@@ -47,9 +74,10 @@ export function colorFor(name: string) {
 }
 
 /** Color y logo de un cliente: el color guardado (el del logo) o, si no hay, el derivado del nombre. */
-export function clientLook(c: { id: number; name: string; brandColor?: string | null; logoPathname?: string | null }) {
+export function clientLook(c: { id: number; name: string; brandColor?: string | null; logoPathname?: string | null; logoFill?: boolean | null }) {
   return {
     color: c.brandColor || colorFor(c.name),
+    logoFill: !!c.logoFill,
     // La versión sale del nombre del blob (tiene un sufijo al azar): cambia cada vez que se sube un logo nuevo.
     logoUrl: c.logoPathname ? `/clientes/${c.id}/logo?v=${encodeURIComponent(c.logoPathname.slice(-24))}` : null,
   };

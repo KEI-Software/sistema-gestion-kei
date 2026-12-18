@@ -53,7 +53,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/proyect
                 <Td><Link href={`/proyectos/${p.id}`} className="font-medium text-ink hover:underline">{p.name}</Link></Td>
                 <Td>
                   <Link href={`/clientes/${p.clientId}`} className="flex items-center gap-2 text-muted hover:underline">
-                    <Avatar name={p.clientName} color={clientLook({ id: p.clientId, name: p.clientName, brandColor: p.clientBrandColor, logoPathname: p.clientLogoPathname }).color} src={clientLook({ id: p.clientId, name: p.clientName, brandColor: p.clientBrandColor, logoPathname: p.clientLogoPathname }).logoUrl} size={24} />
+                    <Avatar name={p.clientName} color={clientLook({ id: p.clientId, name: p.clientName, brandColor: p.clientBrandColor, logoPathname: p.clientLogoPathname, logoFill: p.clientLogoFill }).color} src={clientLook({ id: p.clientId, name: p.clientName, brandColor: p.clientBrandColor, logoPathname: p.clientLogoPathname, logoFill: p.clientLogoFill }).logoUrl} fill={clientLook({ id: p.clientId, name: p.clientName, brandColor: p.clientBrandColor, logoPathname: p.clientLogoPathname, logoFill: p.clientLogoFill }).logoFill} size={24} />
                     {p.clientName}
                   </Link>
                 </Td>

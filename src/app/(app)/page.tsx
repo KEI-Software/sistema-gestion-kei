@@ -72,7 +72,7 @@ export default async function DashboardPage() {
               {d.active.map((p) => (
                 <li key={p.id}>
                   <Link href={`/proyectos/${p.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 transition hover:bg-ice/40">
-                    <Avatar name={p.clientName} color={clientLook({ id: p.clientId, name: p.clientName, brandColor: p.clientBrandColor, logoPathname: p.clientLogoPathname }).color} src={clientLook({ id: p.clientId, name: p.clientName, brandColor: p.clientBrandColor, logoPathname: p.clientLogoPathname }).logoUrl} size={36} />
+                    <Avatar name={p.clientName} color={clientLook({ id: p.clientId, name: p.clientName, brandColor: p.clientBrandColor, logoPathname: p.clientLogoPathname, logoFill: p.clientLogoFill }).color} src={clientLook({ id: p.clientId, name: p.clientName, brandColor: p.clientBrandColor, logoPathname: p.clientLogoPathname, logoFill: p.clientLogoFill }).logoUrl} fill={clientLook({ id: p.clientId, name: p.clientName, brandColor: p.clientBrandColor, logoPathname: p.clientLogoPathname, logoFill: p.clientLogoFill }).logoFill} size={36} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium text-ink">{p.name}</p>
                       <p className="text-xs text-muted">
