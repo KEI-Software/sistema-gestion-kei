@@ -71,7 +71,7 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
         <Card className="h-fit overflow-hidden">
           <ClientBanner color={color} logoUrl={logoUrl} className="h-20" />
           <div className="px-5 pb-5">
-            <div className="-mt-10">
+            <div className="relative z-10 -mt-10">
               <Avatar name={client.name} color={color} size={80} ring src={logoUrl} />
             </div>
             <h2 className="mt-3 font-display text-lg font-bold leading-tight text-ink">{client.name}</h2>
