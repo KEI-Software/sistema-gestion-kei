@@ -15,7 +15,7 @@ Para clasificar los registros que ya existen no hace falta un paso de migración
 ```ts
 // src/db/schema.ts — en clients (aditivo, entra con db:push)
 export const CLIENT_KINDS = ["cliente", "lead"] as const;
-export const LEAD_STAGES = ["nuevo", "contactado", "propuesta_enviada", "perdido"] as const;
+export const LEAD_STAGES = ["nuevo", "contactado", "demo_enviada", "propuesta_enviada", "perdido"] as const;
 
 kind: text("kind", { enum: CLIENT_KINDS }),                  // null = derivar (registros anteriores)
 leadStage: text("lead_stage", { enum: LEAD_STAGES }).notNull().default("nuevo"),

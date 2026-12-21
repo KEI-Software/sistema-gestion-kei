@@ -44,7 +44,7 @@ export const teamMessages = sqliteTable(
 export const CLIENT_KINDS = ["cliente", "lead"] as const;
 export type ClientKind = (typeof CLIENT_KINDS)[number];
 
-export const LEAD_STAGES = ["nuevo", "contactado", "propuesta_enviada", "perdido"] as const;
+export const LEAD_STAGES = ["nuevo", "contactado", "demo_enviada", "propuesta_enviada", "perdido"] as const;
 export type LeadStage = (typeof LEAD_STAGES)[number];
 
 export const clients = sqliteTable("clients", {

@@ -78,6 +78,7 @@ export const projectStatusTone: Record<ProjectStatus, string> = {
 export const leadStageLabel: Record<LeadStage, string> = {
   nuevo: "Nuevo",
   contactado: "Contactado",
+  demo_enviada: "Demo enviada",
   propuesta_enviada: "Propuesta enviada",
   perdido: "Perdido",
 };
@@ -85,6 +86,7 @@ export const leadStageLabel: Record<LeadStage, string> = {
 export const leadStageTone: Record<LeadStage, string> = {
   nuevo: "bg-brand/10 text-info ring-brand/30",
   contactado: "bg-warning/10 text-warning ring-warning/25",
+  demo_enviada: "bg-info/10 text-info ring-info/25",
   propuesta_enviada: "bg-success/10 text-success ring-success/25",
   perdido: "bg-ice text-muted ring-line-strong",
 };
