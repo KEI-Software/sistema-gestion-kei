@@ -92,6 +92,16 @@ Seguridad: los borrados piden `confirm: true` y explican qué se perdería; cada
 
 Cada push y cada pull request corren `.github/workflows/ci.yml` en GitHub Actions: tipos, lint, tests (servicios, consultas y las 31 tools del MCP contra una base temporal), cobertura del MCP y `next build`. No usan servicios reales. Antes de pushear alcanza con correr `npm run verify`.
 
+## Trabajar desde la nube (Claude Code)
+
+En [claude.ai/code](https://claude.ai/code) elegí este repo y empezá una sesión. El hook de `.claude/settings.json` corre
+`scripts/cloud-setup.mjs`, que instala dependencias, genera un `.env.local` y crea una base local con usuarios de prueba.
+En tu compu ese script no hace nada.
+
+- **No hace falta cargar claves.** La base de la nube arranca vacía y se pierde con el entorno; los datos reales siguen en Turso.
+- **No cargues las variables de Turso** en el entorno, salvo que quieras trabajar sobre los datos de producción.
+- Los cambios se conservan solo si se suben a una rama. Un push a `main` despliega a producción.
+
 ## Estructura
 
 ```
